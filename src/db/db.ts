@@ -46,6 +46,8 @@ export interface Cliente {
   cicloDias: number | null;
   /** Vencimento de registro que a Anna já respondeu ("manter na carteira"). */
   registroDecidido?: DataISO | null;
+  /** Quando foi arquivado (compra depois disso faz o sistema perguntar se volta). */
+  arquivadoEm?: DataISO | null;
 }
 
 export interface Contato {
@@ -119,9 +121,24 @@ interface ContatoGuardado {
 interface VendaGuardada {
   id?: number;
   chave: string; // impressão digital da linha do relatório
+  nome: string; // impressão digital do nome do cliente no relatório
+  data: DataISO; // fica aberta para somar a meta do período sem abrir tudo
   clienteId: number | null;
   importacaoId: number | null;
   manual: 0 | 1;
+  x: Cifra;
+}
+/** Nome do relatório que ainda não foi ligado a um cliente da carteira. */
+export interface Pendencia {
+  nomeRelatorio: string;
+  cidade: string;
+  uf: string;
+  linhas: number;
+  total: number;
+  ultimaCompra: DataISO;
+}
+interface PendenciaGuardada {
+  nome: string; // impressão digital
   x: Cifra;
 }
 interface ImportacaoGuardada {
@@ -144,6 +161,7 @@ class BancoCarteira extends Dexie {
   importacoes!: EntityTable<ImportacaoGuardada, "id">;
   vinculos!: EntityTable<VinculoGuardado, "nome">;
   metas!: EntityTable<MetaGuardada, "ciclo">;
+  pendencias!: EntityTable<PendenciaGuardada, "nome">;
   configuracoes!: EntityTable<Configuracao, "chave">;
 
   constructor() {
@@ -156,6 +174,10 @@ class BancoCarteira extends Dexie {
       vinculos: "nome, clienteId",
       metas: "ciclo",
       configuracoes: "chave",
+    });
+    this.version(2).stores({
+      vendas: "++id, &chave, nome, data, clienteId, importacaoId, manual",
+      pendencias: "nome",
     });
   }
 }
@@ -232,19 +254,69 @@ export async function adicionarContato(c: Omit<Contato, "id">) {
 /* ---------- Vendas ---------- */
 
 export async function listarVendasCliente(clienteId: number): Promise<Venda[]> {
-  const guardadas = await db.vendas.where("clienteId").equals(clienteId).toArray();
-  const abertas = await Promise.all(guardadas.map(async (g) => ({ ...(await decifrar<Venda>(g.x)), id: g.id })));
+  const abertas = await abrirVendas(await db.vendas.where("clienteId").equals(clienteId).toArray());
   return abertas.sort((a, b) => b.data.localeCompare(a.data));
 }
 
-export async function adicionarVenda(v: Omit<Venda, "id">): Promise<number> {
-  return (await db.vendas.add({
-    chave: await digital(v.chave),
+async function guardarVenda(v: Omit<Venda, "id">, chaveDigital?: string): Promise<VendaGuardada> {
+  return {
+    chave: chaveDigital ?? (await digital(v.chave)),
+    nome: await digitalNome(v.nomeRelatorio),
+    data: v.data,
     clienteId: v.clienteId,
     importacaoId: v.importacaoId,
     manual: v.manual,
     x: await cifrar(v),
-  })) as number;
+  };
+}
+
+async function abrirVendas(guardadas: VendaGuardada[]): Promise<Venda[]> {
+  return Promise.all(
+    guardadas.map(async (g) => ({ ...(await decifrar<Venda>(g.x)), id: g.id, clienteId: g.clienteId })),
+  );
+}
+
+export async function adicionarVenda(v: Omit<Venda, "id">): Promise<number> {
+  return (await db.vendas.add(await guardarVenda(v))) as number;
+}
+
+/** Grava as linhas novas de um relatório (as chaves digitais já foram calculadas). */
+export async function gravarVendas(
+  lista: { venda: Omit<Venda, "id">; chaveDigital: string }[],
+  aoProgredir?: (feitas: number) => void,
+) {
+  const LOTE = 500;
+  for (let i = 0; i < lista.length; i += LOTE) {
+    const lote = await Promise.all(lista.slice(i, i + LOTE).map((l) => guardarVenda(l.venda, l.chaveDigital)));
+    await db.vendas.bulkAdd(lote);
+    aoProgredir?.(Math.min(lista.length, i + LOTE));
+  }
+}
+
+/** Impressões digitais de todas as linhas já importadas. */
+export async function chavesImportadas(): Promise<Set<string>> {
+  return new Set((await db.vendas.orderBy("chave").keys()) as string[]);
+}
+
+export async function listarVendasPeriodo(inicio: DataISO, fim: DataISO): Promise<Venda[]> {
+  return abrirVendas(await db.vendas.where("data").between(inicio, fim, true, true).toArray());
+}
+
+export async function listarTodasVendas(): Promise<Venda[]> {
+  return abrirVendas(await db.vendas.toArray());
+}
+
+export async function listarVendasManuais(): Promise<Venda[]> {
+  return abrirVendas(await db.vendas.where("manual").equals(1).toArray());
+}
+
+export async function excluirVenda(id: number) {
+  await db.vendas.delete(id);
+}
+
+/** Liga ao cliente todas as vendas que vieram com esse nome no relatório. */
+export async function atribuirVendasDoNome(nomeRelatorio: string, clienteId: number) {
+  await db.vendas.where("nome").equals(await digitalNome(nomeRelatorio)).modify({ clienteId });
 }
 
 /* ---------- Vínculos (nome do relatório → cliente) ---------- */
@@ -257,6 +329,76 @@ export async function vincularNome(nomeRelatorio: string, clienteId: number) {
   await db.vinculos.put({ nome: await digitalNome(nomeRelatorio), clienteId });
 }
 
-export async function clienteDoNome(nomeRelatorio: string): Promise<number | undefined> {
-  return (await db.vinculos.get(await digitalNome(nomeRelatorio)))?.clienteId;
+export async function mapaVinculos(): Promise<Map<string, number>> {
+  const todos = await db.vinculos.toArray();
+  return new Map(todos.map((v) => [v.nome, v.clienteId]));
+}
+
+/* ---------- Pendências (nomes do relatório sem cliente) ---------- */
+
+export async function listarPendencias(): Promise<Pendencia[]> {
+  const guardadas = await db.pendencias.toArray();
+  const abertas = await Promise.all(guardadas.map((g) => decifrar<Pendencia>(g.x)));
+  return abertas.sort((a, b) => b.total - a.total);
+}
+
+export async function contarPendencias(): Promise<number> {
+  return db.pendencias.count();
+}
+
+/** Soma os dados novos a uma pendência (ou cria). */
+export async function somarPendencias(novas: Pendencia[]) {
+  const guardadas = await Promise.all(
+    novas.map(async (p) => {
+      const nome = await digitalNome(p.nomeRelatorio);
+      const atual = await db.pendencias.get(nome);
+      const antes = atual ? await decifrar<Pendencia>(atual.x) : null;
+      const junta: Pendencia = antes
+        ? {
+            ...antes,
+            linhas: antes.linhas + p.linhas,
+            total: antes.total + p.total,
+            ultimaCompra: p.ultimaCompra > antes.ultimaCompra ? p.ultimaCompra : antes.ultimaCompra,
+          }
+        : p;
+      return { nome, x: await cifrar(junta) };
+    }),
+  );
+  await db.pendencias.bulkPut(guardadas);
+}
+
+export async function removerPendencia(nomeRelatorio: string) {
+  await db.pendencias.delete(await digitalNome(nomeRelatorio));
+}
+
+/* ---------- Importações ---------- */
+
+export async function adicionarImportacao(i: Omit<Importacao, "id">): Promise<number> {
+  return (await db.importacoes.add({ x: await cifrar(i) })) as number;
+}
+
+export async function atualizarImportacao(id: number, i: Omit<Importacao, "id">) {
+  await db.importacoes.put({ id, x: await cifrar(i) });
+}
+
+export async function listarImportacoes(): Promise<Importacao[]> {
+  const guardadas = await db.importacoes.toArray();
+  const abertas = await Promise.all(guardadas.map(async (g) => ({ ...(await decifrar<Importacao>(g.x)), id: g.id })));
+  return abertas.sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
+}
+
+/* ---------- Metas ---------- */
+
+export async function obterMeta(ciclo: string): Promise<number | null> {
+  const g = await db.metas.get(ciclo);
+  return g ? (await decifrar<Meta>(g.x)).valor : null;
+}
+
+export async function salvarMeta(ciclo: string, valor: number) {
+  await db.metas.put({ ciclo, x: await cifrar({ ciclo, valor }) });
+}
+
+export async function listarMetas(): Promise<Meta[]> {
+  const guardadas = await db.metas.toArray();
+  return Promise.all(guardadas.map((g) => decifrar<Meta>(g.x)));
 }

@@ -1,0 +1,514 @@
+import { useEffect, useMemo, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { AlertTriangle, CalendarRange, FileDown, History, ListOrdered, Target, TrendingUp, Upload, Wallet } from "lucide-react";
+import {
+  listarClientes,
+  listarImportacoes,
+  listarMetas,
+  listarTodasVendas,
+  listarVendasPeriodo,
+  obterMeta,
+  salvarMeta,
+  type Venda,
+} from "../db/db";
+import { Janela, Modal } from "../componentes/Janela";
+import { useAvisos } from "../componentes/Avisos";
+import { ModalDecisoes, useDecisoesPendentes } from "../componentes/Decisoes";
+import { importarRelatorio, type ResultadoRelatorio } from "../lib/importarRelatorio";
+import { cicloAnterior, cicloDaData, cicloPorId, diasRestantes, type CicloMeta } from "../lib/regras";
+import { diasEntre, formatarData, formatarDiaMes, hoje } from "../lib/datas";
+import { exportarExcel } from "../lib/excel";
+import { formatarMoeda, lerValor } from "../lib/texto";
+
+function ultimosCiclos(qtd: number): CicloMeta[] {
+  const lista: CicloMeta[] = [];
+  let c = cicloDaData(hoje());
+  for (let i = 0; i < qtd; i++) {
+    lista.push(c);
+    c = cicloAnterior(c);
+  }
+  return lista;
+}
+
+type SituacaoMeta = { texto: string; cor: string };
+
+function situacaoDaMeta(ciclo: CicloMeta, meta: number, vendido: number, dia = hoje()): SituacaoMeta {
+  if (!meta) return { texto: "Sem meta definida", cor: "pilula-cinza" };
+  if (vendido >= meta) return { texto: "Meta batida!", cor: "pilula-verde" };
+  if (dia < ciclo.inicio) return { texto: "Ainda não começou", cor: "pilula-cinza" };
+  if (dia > ciclo.fim) return { texto: "Meta não batida", cor: "pilula-vermelha" };
+  const totalDias = diasEntre(ciclo.inicio, ciclo.fim) + 1;
+  const decorridos = diasEntre(ciclo.inicio, dia) + 1;
+  const esperado = (meta * decorridos) / totalDias;
+  return vendido >= esperado
+    ? { texto: "No ritmo", cor: "pilula-verde" }
+    : { texto: "Abaixo do ritmo", cor: "pilula-laranja" };
+}
+
+export function MetasVendas() {
+  const { avisar } = useAvisos();
+  const ciclos = useMemo(() => ultimosCiclos(13), []);
+  const [cicloId, setCicloId] = useState(ciclos[0].id);
+  const ciclo = cicloPorId(cicloId);
+
+  const meta = useLiveQuery(() => obterMeta(cicloId), [cicloId]);
+  const vendas = useLiveQuery(() => listarVendasPeriodo(ciclo.inicio, ciclo.fim), [cicloId]);
+  const importacoes = useLiveQuery(listarImportacoes);
+  const decisoes = useDecisoesPendentes();
+
+  const [metaTexto, setMetaTexto] = useState("");
+  useEffect(() => {
+    setMetaTexto(meta ? meta.toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "");
+  }, [meta, cicloId]);
+
+  const [progresso, setProgresso] = useState<{ etapa: string; feito: number; total: number } | null>(null);
+  const [resultado, setResultado] = useState<ResultadoRelatorio | null>(null);
+  const [modal, setModal] = useState<"decisoes" | "vendas" | "historico" | null>(null);
+
+  const vendido = (vendas ?? []).reduce((s, v) => s + v.total, 0);
+  const provisorio = (vendas ?? []).filter((v) => v.manual).reduce((s, v) => s + v.total, 0);
+  const valorMeta = meta ?? 0;
+  const falta = Math.max(0, valorMeta - vendido);
+  const restantes = diasRestantes(ciclo);
+  const porDia = restantes > 0 ? falta / restantes : 0;
+  const pct = valorMeta ? Math.round((vendido / valorMeta) * 100) : 0;
+  const situacao = situacaoDaMeta(ciclo, valorMeta, vendido);
+  const totalDecisoes = decisoes ? decisoes.nomes + decisoes.arquivados + decisoes.manuais : 0;
+
+  async function salvar() {
+    const v = lerValor(metaTexto);
+    if (v === null || v <= 0) return avisar("Digite o valor da meta.", "erro");
+    await salvarMeta(cicloId, v);
+    avisar(`Meta de ${ciclo.nome} salva.`);
+  }
+
+  async function importar(arquivo: File | undefined) {
+    if (!arquivo) return;
+    setProgresso({ etapa: "Começando", feito: 0, total: 1 });
+    try {
+      // Deixa a tela mostrar o progresso antes do trabalho pesado.
+      await new Promise((r) => setTimeout(r, 50));
+      const r = await importarRelatorio(arquivo, (etapa, feito, total) => setProgresso({ etapa, feito, total }));
+      setResultado(r);
+    } catch (e) {
+      avisar(e instanceof Error ? e.message : "Não foi possível importar o relatório.", "erro");
+    } finally {
+      setProgresso(null);
+    }
+  }
+
+  async function exportar() {
+    const clientes = await listarClientes();
+    const nome = new Map(clientes.map((c) => [c.id!, c.empresa]));
+    exportarExcel(
+      `vendas-${cicloId}.xlsx`,
+      `Vendas ${ciclo.nome}`.replace("/", "-"),
+      (vendas ?? [])
+        .sort((a, b) => a.data.localeCompare(b.data))
+        .map((v) => ({
+          Data: formatarData(v.data),
+          Cliente: (v.clienteId && nome.get(v.clienteId)) || v.nomeRelatorio,
+          "Nome no relatório": v.nomeRelatorio,
+          Tipo: v.tipo,
+          Descrição: v.descricao,
+          Quantidade: v.quantidade,
+          Valor: v.total,
+          Origem: v.manual ? "Registrada à mão" : "Relatório",
+        })),
+    );
+  }
+
+  return (
+    <Janela
+      titulo="Metas e Vendas"
+      resumo={`Ciclo de ${formatarData(ciclo.inicio)} a ${formatarData(ciclo.fim)}`}
+      acoes={
+        <>
+          <label className={`botao-arquivo ${progresso ? "desativado" : ""}`}>
+            <Upload size={16} aria-hidden /> Importar Relatório de Vendas
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              disabled={!!progresso}
+              onChange={(e) => {
+                importar(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <button onClick={() => setModal("vendas")}>
+            <ListOrdered size={16} aria-hidden /> Ver Vendas do Mês
+          </button>
+          <button onClick={() => setModal("historico")}>
+            <History size={16} aria-hidden /> Histórico de Metas
+          </button>
+          <button onClick={exportar}>
+            <FileDown size={16} aria-hidden /> Exportar Excel
+          </button>
+        </>
+      }
+    >
+      {totalDecisoes > 0 && (
+        <div className="faixa-alerta">
+          <AlertTriangle size={18} aria-hidden />
+          <span>
+            O relatório trouxe {totalDecisoes} {totalDecisoes === 1 ? "caso" : "casos"} para você decidir
+            {decisoes!.nomes > 0 &&
+              ` · ${decisoes!.nomes} ${decisoes!.nomes === 1 ? "nome sem cliente" : "nomes sem cliente"}`}
+            {decisoes!.arquivados > 0 &&
+              ` · ${decisoes!.arquivados} ${
+                decisoes!.arquivados === 1 ? "arquivado que comprou" : "arquivados que compraram"
+              }`}
+            {decisoes!.manuais > 0 &&
+              ` · ${decisoes!.manuais} ${
+                decisoes!.manuais === 1 ? "compra à mão que apareceu" : "compras à mão que apareceram"
+              } no relatório`}
+          </span>
+          <button className="primario" onClick={() => setModal("decisoes")}>
+            Conferir agora
+          </button>
+        </div>
+      )}
+
+      <section className="bloco-meta">
+        <div className="meta-escolha">
+          <label className="campo">
+            <span>Mês</span>
+            <select value={cicloId} onChange={(e) => setCicloId(e.target.value)}>
+              {ciclos.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nome} ({formatarDiaMes(c.inicio)} a {formatarDiaMes(c.fim)})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="campo">
+            <span>Meta (R$)</span>
+            <input
+              value={metaTexto}
+              onChange={(e) => setMetaTexto(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && salvar()}
+              placeholder="0,00"
+              inputMode="decimal"
+            />
+          </label>
+          <button className="primario" onClick={salvar}>
+            Salvar meta
+          </button>
+        </div>
+
+        <h2 className="titulo-secao">Andamento do mês</h2>
+        <div className="indicadores">
+          <Valor rotulo="Meta" valor={valorMeta ? formatarMoeda(valorMeta) : "—"} icone={<Target size={20} />} />
+          <Valor
+            rotulo="Vendido até agora"
+            valor={formatarMoeda(vendido)}
+            detalhe={provisorio ? `inclui ${formatarMoeda(provisorio)} registrados à mão` : undefined}
+            icone={<Wallet size={20} />}
+            cor="verde"
+          />
+          <Valor
+            rotulo="Falta"
+            valor={valorMeta ? formatarMoeda(falta) : "—"}
+            icone={<TrendingUp size={20} />}
+            cor={falta > 0 ? "vermelho" : "verde"}
+          />
+          <Valor
+            rotulo="Preciso vender por dia"
+            valor={valorMeta && restantes ? formatarMoeda(porDia) : "—"}
+            detalhe={`${restantes} ${restantes === 1 ? "dia restante" : "dias restantes"} (contando hoje)`}
+            icone={<CalendarRange size={20} />}
+          />
+        </div>
+
+        <div className="progresso-meta">
+          <div className="barra">
+            <div className="barra-cheia" style={{ width: `${Math.min(100, pct)}%` }} />
+          </div>
+          <div className="progresso-legenda">
+            <span>
+              <b>{pct}%</b> da meta · {restantes} {restantes === 1 ? "dia restante" : "dias restantes"}
+            </span>
+            <span>
+              Situação: <span className={`pilula ${situacao.cor}`}>{situacao.texto}</span>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section className="secao-flex">
+        <h2 className="titulo-secao">Relatórios importados</h2>
+        <div className="tabela-caixa">
+          <table className="tabela">
+            <thead>
+              <tr>
+                <th>Importado em</th>
+                <th>Período do relatório</th>
+                <th>Arquivo</th>
+                <th>Linhas novas</th>
+                <th>Repetidas (ignoradas)</th>
+                <th>Valor somado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(importacoes ?? []).map((i) => (
+                <tr key={i.id}>
+                  <td>
+                    {formatarData(i.importadoEm.slice(0, 10))} {i.importadoEm.slice(11)}
+                  </td>
+                  <td>
+                    {formatarData(i.periodoInicio)} a {formatarData(i.periodoFim)}
+                  </td>
+                  <td>{i.arquivo}</td>
+                  <td>{i.linhasNovas.toLocaleString("pt-BR")}</td>
+                  <td>{i.linhasRepetidas.toLocaleString("pt-BR")}</td>
+                  <td>{formatarMoeda(i.valorNovo)}</td>
+                </tr>
+              ))}
+              {importacoes?.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="vazio">
+                    Nenhum relatório importado ainda.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="dica">Linha que já foi importada não é somada de novo, mesmo se o relatório repetir o período.</p>
+      </section>
+
+      {progresso && (
+        <div className="modal-fundo">
+          <div className="modal" style={{ width: 420 }}>
+            <h2>Importando relatório…</h2>
+            <p>{progresso.etapa}</p>
+            <div className="barra">
+              <div
+                className="barra-cheia"
+                style={{ width: `${progresso.total ? Math.round((progresso.feito / progresso.total) * 100) : 0}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {resultado && (
+        <Modal
+          titulo="Relatório importado"
+          subtitulo={resultado.importacao.arquivo}
+          aoFechar={() => setResultado(null)}
+          rodape={
+            <>
+              <span />
+              <div className="acoes">
+                {totalDecisoes > 0 && (
+                  <button
+                    className="primario"
+                    onClick={() => {
+                      setResultado(null);
+                      setModal("decisoes");
+                    }}
+                  >
+                    Conferir casos ({totalDecisoes})
+                  </button>
+                )}
+                <button onClick={() => setResultado(null)}>Fechar</button>
+              </div>
+            </>
+          }
+        >
+          <div className="resultado">
+            <div>
+              Período: <b>{formatarData(resultado.importacao.periodoInicio)}</b> a{" "}
+              <b>{formatarData(resultado.importacao.periodoFim)}</b>
+            </div>
+            <div>
+              <b>{resultado.importacao.linhasNovas.toLocaleString("pt-BR")}</b> linhas novas, somando{" "}
+              <b>{formatarMoeda(resultado.importacao.valorNovo)}</b>
+            </div>
+            <div>
+              <b>{resultado.importacao.linhasRepetidas.toLocaleString("pt-BR")}</b> linhas repetidas (já estavam
+              importadas, não somaram de novo)
+            </div>
+            <div>
+              <b>{resultado.clientesAtualizados}</b> clientes da carteira com compra nova
+            </div>
+            {resultado.pendenciasNovas > 0 && (
+              <div>
+                <b>{resultado.pendenciasNovas}</b> nomes do relatório não estão na carteira
+              </div>
+            )}
+            {resultado.linhasSemData > 0 && (
+              <div className="dica">{resultado.linhasSemData} linhas sem data ou sem cliente foram puladas.</div>
+            )}
+          </div>
+        </Modal>
+      )}
+
+      {modal === "decisoes" && <ModalDecisoes aoFechar={() => setModal(null)} />}
+      {modal === "vendas" && <ModalVendas ciclo={ciclo} vendas={vendas ?? []} aoFechar={() => setModal(null)} />}
+      {modal === "historico" && <ModalHistorico aoFechar={() => setModal(null)} />}
+    </Janela>
+  );
+}
+
+function Valor({
+  rotulo,
+  valor,
+  icone,
+  cor,
+  detalhe,
+}: {
+  rotulo: string;
+  valor: string;
+  icone: React.ReactNode;
+  cor?: "verde" | "vermelho";
+  detalhe?: string;
+}) {
+  return (
+    <div className={`indicador ${cor ? `indicador-${cor}` : ""}`}>
+      <div className="indicador-icone">{icone}</div>
+      <div>
+        <div className="numero numero-dinheiro">{valor}</div>
+        <div className="rotulo">{rotulo}</div>
+        {detalhe && <div className="detalhe">{detalhe}</div>}
+      </div>
+    </div>
+  );
+}
+
+function ModalVendas({ ciclo, vendas, aoFechar }: { ciclo: CicloMeta; vendas: Venda[]; aoFechar: () => void }) {
+  const clientes = useLiveQuery(listarClientes);
+  const nome = new Map((clientes ?? []).map((c) => [c.id!, c.empresa]));
+  const porTipo = new Map<string, number>();
+  for (const v of vendas) porTipo.set(v.tipo, (porTipo.get(v.tipo) ?? 0) + v.total);
+  const ordenadas = [...vendas].sort((a, b) => b.data.localeCompare(a.data));
+  return (
+    <Modal
+      titulo={`Vendas de ${ciclo.nome}`}
+      subtitulo={`${formatarData(ciclo.inicio)} a ${formatarData(ciclo.fim)} · ${vendas.length} linhas`}
+      aoFechar={aoFechar}
+      largura={900}
+      rodape={
+        <>
+          <span />
+          <button onClick={aoFechar}>Fechar</button>
+        </>
+      }
+    >
+      <div className="resumo-tipos">
+        {[...porTipo.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .map(([tipo, total]) => (
+            <span key={tipo} className="pilula pilula-azul">
+              {tipo}: {formatarMoeda(total)}
+            </span>
+          ))}
+      </div>
+      <div className="tabela-caixa tabela-modal">
+        <table className="tabela">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Cliente</th>
+              <th>Tipo</th>
+              <th>Descrição</th>
+              <th>Valor</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ordenadas.slice(0, 1000).map((v) => (
+              <tr key={v.id}>
+                <td>{formatarData(v.data)}</td>
+                <td>
+                  {(v.clienteId && nome.get(v.clienteId)) || v.nomeRelatorio}
+                  {v.manual ? <span className="etiqueta">à mão</span> : null}
+                  {!v.clienteId && <span className="etiqueta">sem cliente</span>}
+                </td>
+                <td>{v.tipo}</td>
+                <td className="celula-longa">{v.descricao}</td>
+                <td>{formatarMoeda(v.total)}</td>
+              </tr>
+            ))}
+            {vendas.length === 0 && (
+              <tr>
+                <td colSpan={5} className="vazio">
+                  Nenhuma venda neste mês.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      {vendas.length > 1000 && <p className="dica">Mostrando as 1.000 mais recentes. Use Exportar Excel para ver todas.</p>}
+    </Modal>
+  );
+}
+
+function ModalHistorico({ aoFechar }: { aoFechar: () => void }) {
+  const dados = useLiveQuery(async () => {
+    const [metas, vendas] = await Promise.all([listarMetas(), listarTodasVendas()]);
+    const porCiclo = new Map<string, number>();
+    for (const v of vendas) {
+      const id = cicloDaData(v.data).id;
+      porCiclo.set(id, (porCiclo.get(id) ?? 0) + v.total);
+    }
+    const ids = new Set([...metas.map((m) => m.ciclo), ...porCiclo.keys()]);
+    const metaDe = new Map(metas.map((m) => [m.ciclo, m.valor]));
+    return [...ids]
+      .sort()
+      .reverse()
+      .map((id) => ({ ciclo: cicloPorId(id), meta: metaDe.get(id) ?? 0, vendido: porCiclo.get(id) ?? 0 }));
+  });
+
+  return (
+    <Modal
+      titulo="Histórico de Metas"
+      aoFechar={aoFechar}
+      largura={720}
+      rodape={
+        <>
+          <span />
+          <button onClick={aoFechar}>Fechar</button>
+        </>
+      }
+    >
+      {!dados ? (
+        <p className="dica">Somando as vendas…</p>
+      ) : (
+        <div className="tabela-caixa tabela-modal">
+          <table className="tabela">
+            <thead>
+              <tr>
+                <th>Mês</th>
+                <th>Meta</th>
+                <th>Vendido</th>
+                <th>% da meta</th>
+                <th>Situação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dados.map(({ ciclo, meta, vendido }) => {
+                const s = situacaoDaMeta(ciclo, meta, vendido);
+                return (
+                  <tr key={ciclo.id}>
+                    <td>
+                      <b>{ciclo.nome}</b>
+                    </td>
+                    <td>{meta ? formatarMoeda(meta) : "—"}</td>
+                    <td>{formatarMoeda(vendido)}</td>
+                    <td>{meta ? `${Math.round((vendido / meta) * 100)}%` : "—"}</td>
+                    <td>
+                      <span className={`pilula ${s.cor}`}>{s.texto}</span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Modal>
+  );
+}

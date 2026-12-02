@@ -12,6 +12,7 @@ import { CadastrarCliente } from "./telas/CadastrarCliente";
 import { BuscarCliente } from "./telas/BuscarCliente";
 import { PainelDoDia } from "./telas/PainelDoDia";
 import { EmConstrucao } from "./telas/EmConstrucao";
+import { MetasVendas } from "./telas/MetasVendas";
 
 interface Sessao {
   bloquear: () => void;
@@ -91,6 +92,7 @@ export function App() {
                   <Route path="/buscar" element={<BuscarCliente />} />
                   <Route path="/carteira" element={<ListarCarteira />} />
                   <Route path="/importar" element={<ImportarPlanilha />} />
+                  <Route path="/metas" element={<MetasVendas />} />
                   <Route path="*" element={<EmConstrucao />} />
                 </Routes>
               </main>

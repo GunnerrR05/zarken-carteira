@@ -74,5 +74,5 @@ export async function registrarCompraManual(
 }
 
 export async function arquivarCliente(id: number, arquivar: boolean) {
-  await atualizarCliente(id, { arquivado: arquivar ? 1 : 0 });
+  await atualizarCliente(id, arquivar ? { arquivado: 1, arquivadoEm: hoje() } : { arquivado: 0, arquivadoEm: null });
 }
