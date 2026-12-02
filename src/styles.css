@@ -1391,3 +1391,21 @@ input[type="radio"] {
   flex-direction: column;
   gap: 3px;
 }
+
+/* Botão de ação perigosa (excluir) */
+button.perigo {
+  color: var(--vermelho);
+  border-color: #e3a49e;
+}
+button.perigo:hover:not(:disabled) {
+  background: var(--vermelho-fundo);
+  border-color: var(--vermelho);
+}
+button.perigo-forte {
+  background: var(--vermelho);
+  border-color: var(--vermelho);
+  color: #fff;
+}
+button.perigo-forte:hover:not(:disabled) {
+  background: #8f1c13;
+}

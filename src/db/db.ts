@@ -546,3 +546,28 @@ export async function salvarCompromisso(c: Compromisso): Promise<number> {
 export async function excluirCompromisso(id: number) {
   await db.compromissos.delete(id);
 }
+
+/* ---------- Excluir cliente ---------- */
+
+/**
+ * Exclui o cliente de vez, com os contatos e mensagens registrados para ele.
+ * As vendas dele continuam valendo na meta (o relatório é sempre o certo), mas ficam
+ * "sem cliente"; o vínculo do nome do relatório é desfeito. Compromissos da agenda
+ * continuam, só sem o cliente ligado.
+ */
+export async function excluirCliente(id: number) {
+  // Compromissos guardam o cliente dentro da parte criptografada: abre, desliga e grava de novo.
+  const compromissos = await abrirCompromissos(await db.compromissos.toArray());
+  const desligar = compromissos.filter((c) => c.clienteId === id);
+  const regravados = await Promise.all(
+    desligar.map(async ({ id: cid, ...resto }) => ({ id: cid, data: resto.data, x: await cifrar({ ...resto, clienteId: null }) })),
+  );
+  await db.transaction("rw", [db.clientes, db.contatos, db.envios, db.vendas, db.vinculos, db.compromissos], async () => {
+    await db.clientes.delete(id);
+    await db.contatos.where("clienteId").equals(id).delete();
+    await db.envios.where("clienteId").equals(id).delete();
+    await db.vinculos.where("clienteId").equals(id).delete();
+    await db.vendas.where("clienteId").equals(id).modify({ clienteId: null });
+    if (regravados.length) await db.compromissos.bulkPut(regravados);
+  });
+}

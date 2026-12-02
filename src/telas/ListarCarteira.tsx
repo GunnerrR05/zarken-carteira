@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Archive, ArchiveRestore, Copy, Eye, FileDown, MessageCircle, Pencil, PhoneCall, ShoppingCart, MessageSquareText } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Eye, FileDown, MessageCircle, Pencil, PhoneCall, ShoppingCart, MessageSquareText, Trash2 } from "lucide-react";
 import { Janela } from "../componentes/Janela";
 import { EtiquetaProximoContato, EtiquetaSituacao, EtiquetaVip } from "../componentes/Etiquetas";
 import { useAcoesCliente } from "../componentes/AcoesCliente";
@@ -98,6 +98,15 @@ export function ListarCarteira() {
           <button onClick={acoes.arquivar} disabled={!selecionado}>
             {selecionado?.c.arquivado ? <ArchiveRestore size={16} aria-hidden /> : <Archive size={16} aria-hidden />}
             {selecionado?.c.arquivado ? "Desarquivar" : "Arquivar"}
+          </button>
+          <button
+            className="perigo"
+            disabled={!selecionado}
+            onClick={async () => {
+              if (await acoes.excluir()) setSelecionadoId(null);
+            }}
+          >
+            <Trash2 size={16} aria-hidden /> Excluir
           </button>
           <span className="espaco" />
           <button onClick={exportar}>

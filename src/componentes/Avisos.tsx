@@ -5,12 +5,14 @@ interface Confirmacao {
   texto: ReactNode;
   sim: string;
   nao: string;
+  /** Ação perigosa (ex.: excluir): botão vermelho e o foco começa no Cancelar. */
+  perigo: boolean;
   resolver: (ok: boolean) => void;
 }
 
 interface AvisosApi {
   avisar: (texto: string, tipo?: "ok" | "erro") => void;
-  confirmar: (titulo: string, texto: ReactNode, sim?: string, nao?: string) => Promise<boolean>;
+  confirmar: (titulo: string, texto: ReactNode, sim?: string, nao?: string, perigo?: boolean) => Promise<boolean>;
 }
 
 const Contexto = createContext<AvisosApi | null>(null);
@@ -33,8 +35,8 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const confirmar = useCallback(
-    (titulo: string, texto: ReactNode, sim = "Sim", nao = "Não") =>
-      new Promise<boolean>((resolver) => setConfirmacao({ titulo, texto, sim, nao, resolver })),
+    (titulo: string, texto: ReactNode, sim = "Sim", nao = "Não", perigo = false) =>
+      new Promise<boolean>((resolver) => setConfirmacao({ titulo, texto, sim, nao, perigo, resolver })),
     [],
   );
 
@@ -52,7 +54,7 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
         </div>
       )}
       {confirmacao && (
-        <div className="modal-fundo">
+        <div className="modal-fundo" onKeyDown={(e) => e.key === "Escape" && responder(false)}>
           <div className="modal" style={{ width: 440 }} role="alertdialog">
             <div className="modal-topo">
               <h2>{confirmacao.titulo}</h2>
@@ -61,10 +63,16 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
             <div className="modal-rodape">
               <span />
               <div className="acoes">
-                <button className="primario" onClick={() => responder(true)} autoFocus>
+                <button
+                  className={confirmacao.perigo ? "perigo-forte" : "primario"}
+                  onClick={() => responder(true)}
+                  autoFocus={!confirmacao.perigo}
+                >
                   {confirmacao.sim}
                 </button>
-                <button onClick={() => responder(false)}>{confirmacao.nao}</button>
+                <button onClick={() => responder(false)} autoFocus={confirmacao.perigo}>
+                  {confirmacao.nao}
+                </button>
               </div>
             </div>
           </div>

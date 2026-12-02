@@ -5,6 +5,7 @@ import { ModalDetalhes, ModalRegistrarCompra, ModalRegistrarContato, type ExtraM
 import { ModalMensagem } from "./ModalMensagem";
 import type { ClienteInfo } from "../lib/carteira";
 import { arquivarCliente } from "../lib/acoes";
+import { excluirCliente } from "../db/db";
 import { abrirWhatsApp, copiarTexto, numeroWhatsApp } from "../lib/whatsapp";
 
 type ModalAberto = "detalhes" | "contato" | "compra" | "mensagem" | null;
@@ -46,6 +47,33 @@ export function useAcoesCliente(
       const numero = numeroWhatsApp(i.c.telefone);
       if (!numero) return avisar("Este cliente não tem telefone.", "erro");
       avisar((await copiarTexto(`+${numero}`)) ? `Número copiado: +${numero}` : "Não foi possível copiar.");
+    },
+    excluir: async (): Promise<boolean> => {
+      const i = exigir();
+      if (!i) return false;
+      const ok = await confirmar(
+        "Excluir cliente",
+        <>
+          <p style={{ marginTop: 0 }}>
+            Excluir <b>{i.c.empresa}</b> de vez? <b>Isso não pode ser desfeito.</b>
+          </p>
+          <ul className="passos">
+            <li>Some da carteira o cadastro, o histórico de contatos e as mensagens enviadas para ele.</li>
+            <li>As vendas dele continuam contando na meta, só ficam sem cliente ligado.</li>
+          </ul>
+          <p className="dica">
+            Se ele só não é mais seu cliente por enquanto, prefira <b>Arquivar</b>: some das listas, mas dá para trazer
+            de volta.
+          </p>
+        </>,
+        "Excluir de vez",
+        "Cancelar",
+        true,
+      );
+      if (!ok) return false;
+      await excluirCliente(i.id);
+      avisar(`${i.c.empresa} foi excluído.`);
+      return true;
     },
     arquivar: async () => {
       const i = exigir();
