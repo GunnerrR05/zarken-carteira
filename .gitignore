@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dev-dist/
+*.local
+.vscode/
+.claude/settings.local.json
+
+# Dados de clientes NUNCA vão para o repositório
+*.xlsx
+*.xls
+*.csv
+*.json.bak
+backups/
+dados/
+*.tsbuildinfo

@@ -1,0 +1,62 @@
+# Zarken Carteira — especificação aprovada (01/12/2026)
+
+Gestão da carteira de clientes da Anna (GO/DF): **nenhum cliente esquecido**.
+Registrar contatos, reativar inativos, oferecer suprimentos na hora certa e acompanhar a meta.
+
+## Tecnologia
+- Vite + React + TypeScript + PWA, publicado no GitHub Pages (repositório público, **sem dados de clientes**).
+- Instalado pelo **Chrome**: ícone na área de trabalho, janela própria, funciona sem internet.
+- Dados no PC (IndexedDB, armazenamento permanente).
+- Backup automático na pasta do **Google Drive para computador** (ao fechar e 1x por dia) + backup/restauração manual.
+
+## Segurança
+- Login com senha e botão **Bloquear** (atalho Ctrl+L).
+- 3 senhas erradas → pede o **código de recuperação** (escolhido pelo Alan) e depois uma nova senha.
+- Bloqueio automático por tempo parado: opção nas Configurações, **desligada por padrão**.
+
+## Telas
+- Do PDF: Menu, Painel do Dia, Listar Carteira, Registrar Contato, Reativação, Suprimentos, Metas e Vendas,
+  Dashboard, Mensagens.
+- Adaptadas do zarken-crm: Cadastrar Cliente, Buscar Cliente, Follow-ups, Agenda, Configurações.
+- Menu: Importar Planilha, Backup, Restaurar, Backup na nuvem, Personalizar.
+
+## Cliente
+- Campos da `carteira_inicial_GO_DF.xlsx` + nome da pessoa de contato.
+- Segmento: COMUNICAÇÃO VISUAL, SUBLIMAÇÃO, DTG, DTF, UV, OUTROS (texto opcional).
+- VIP manual. **Arquivar** = some das listas, pode voltar.
+- Grupo: compra de qualquer empresa do grupo mantém o grupo ativo.
+- Histórico de contatos nunca é apagado.
+
+## Regras
+- **Inativo**: mais de 90 dias corridos sem compra (automático).
+- **Registro de 90 dias**: só compra renova; aviso 15 dias antes; ao vencer, alerta perguntando se arquiva
+  (nunca sai da carteira sozinho).
+- **Suprimentos**: próxima oferta = última compra + ciclo − 3 dias; ciclo sugerido = média entre compras;
+  ela pode trocar por 7, 14, 30, 45, 60 ou 90 dias.
+- **WhatsApp**: só abre a conversa do contato.
+- **Mensagens**: modelos com campos automáticos e versões alternadas.
+
+## Relatório de vendas (.xlsx do sistema da empresa)
+- Importa quando quiser (normalmente mensal). Usa só a **Planilha1** (a Planilha2 são fórmulas de resumo).
+- Os relatórios reais trazem só as vendas da Anna.
+- **Todos os TIPOs contam na meta**; o dashboard mostra só TINTA, PAPEL, CONSUMÍVEIS e PEÇA.
+- TP MOVTO é ignorado.
+- Linha repetida não soma de novo (filial + NF + item + qtd + valor + data; a coluna PEDIDO vem vazia).
+- **O relatório é sempre o certo**:
+  - nome que não bate → ela vincula uma vez e o sistema lembra;
+  - cliente fora da carteira → alerta, ela escolhe adicionar ou vincular;
+  - cliente arquivado que comprou → alerta perguntando se volta a ser ativo.
+- **Registrar Compra** manual (data, valor, categoria): reativa o cliente na hora e conta na meta de forma
+  provisória; quando o relatório trouxer a compra, o sistema pergunta se substitui.
+
+## Meta
+- Ciclo do **dia 24 ao dia 23**, com o nome do mês em que termina (24/11–23/12 = Dezembro).
+- Preciso vender por dia = falta ÷ dias corridos restantes (contando hoje).
+
+## Ordem de construção
+1. Base, login, menu, banco, importar carteira.
+2. Listar Carteira, Cadastrar/Buscar, Registrar Contato, Painel do Dia.
+3. Importar relatório, Metas e Vendas, Registrar Compra.
+4. Reativação, Suprimentos, Follow-ups.
+5. Dashboard, Mensagens, Agenda.
+6. Backup no Google Drive, Personalizar, Configurações, publicação no GitHub Pages.
