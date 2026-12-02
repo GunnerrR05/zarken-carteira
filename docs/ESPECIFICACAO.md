@@ -115,3 +115,9 @@ Registrar contatos, reativar inativos, oferecer suprimentos na hora certa e acom
   Cartões de Tinta e Papel mostram também as unidades. O app guarda o SKU das vendas; vendas importadas antes
   ganham o SKU quando o relatório é importado de novo.
 - **VIP**: continua SIM/NÃO, marcado à mão (as faixas VIP10/20/30/40 das tabelas da EPCENTER não entram).
+- **Exportar PDF** (Dashboard e Metas e Vendas): arquivo baixado direto, com logo e data. Dashboard: cartões,
+  gráfico, tabela por período, participação, ranking e Produtos vendidos no nível/filtros da tela. Metas e Vendas:
+  meta, vendido, falta, por dia, % e situação, vendas por tipo, 10 clientes que mais compraram no mês, relatórios
+  importados e histórico de metas.
+- **Excluir relatório** (Metas e Vendas): tira as vendas do relatório, recalcula a última compra dos clientes e
+  refaz os "nomes sem cliente" daquele relatório; o registro de 90 dias renovado não volta atrás.

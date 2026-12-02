@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { AlertTriangle, CalendarRange, FileDown, History, ListOrdered, Target, Trash2, TrendingUp, Upload, Wallet } from "lucide-react";
+import { AlertTriangle, CalendarRange, FileDown, History, ListOrdered, FileText, Target, Trash2, TrendingUp, Upload, Wallet } from "lucide-react";
 import {
   listarClientes,
   listarImportacoes,
@@ -20,7 +20,8 @@ import { importarRelatorio, type ResultadoRelatorio } from "../lib/importarRelat
 import { cicloAnterior, cicloDaData, cicloPorId, diasRestantes, type CicloMeta } from "../lib/regras";
 import { diasEntre, formatarData, formatarDiaMes, hoje } from "../lib/datas";
 import { exportarExcel } from "../lib/excel";
-import { formatarMoeda, lerValor } from "../lib/texto";
+import { formatarMoeda, formatarNumero, lerValor } from "../lib/texto";
+import { barraProgresso, cartoes, COR_VERDE, COR_VERMELHA, nota, novoPdf, salvarPdf, secao } from "../lib/pdf";
 
 function ultimosCiclos(qtd: number): CicloMeta[] {
   const lista: CicloMeta[] = [];
@@ -140,6 +141,124 @@ export function MetasVendas() {
     }
   }
 
+  const [gerandoPdf, setGerandoPdf] = useState(false);
+
+  async function exportarPdf() {
+    setGerandoPdf(true);
+    try {
+      const [clientes, metas, todas] = await Promise.all([listarClientes(), listarMetas(), listarTodasVendas()]);
+      const nome = new Map(clientes.map((c) => [c.id!, c.empresa]));
+      const lista = vendas ?? [];
+      const pdf = await novoPdf(
+        `Metas e Vendas · ${ciclo.nome}`,
+        `Ciclo de ${formatarData(ciclo.inicio)} a ${formatarData(ciclo.fim)}`,
+        `Situação: ${situacao.texto} · ${restantes} ${restantes === 1 ? "dia restante" : "dias restantes"} (contando hoje)`,
+      );
+      cartoes(pdf, [
+        { rotulo: "Meta", valor: valorMeta ? formatarMoeda(valorMeta) : "Sem meta" },
+        {
+          rotulo: "Vendido até agora",
+          valor: formatarMoeda(vendido),
+          detalhe: provisorio ? `inclui ${formatarMoeda(provisorio)} à mão` : undefined,
+          cor: COR_VERDE,
+        },
+        { rotulo: "Falta", valor: valorMeta ? formatarMoeda(falta) : "—", cor: falta > 0 ? COR_VERMELHA : COR_VERDE },
+        {
+          rotulo: "Preciso vender por dia",
+          valor: valorMeta && restantes ? formatarMoeda(porDia) : "—",
+          detalhe: `${restantes} ${restantes === 1 ? "dia restante" : "dias restantes"}`,
+        },
+      ]);
+      barraProgresso(pdf, valorMeta ? vendido / valorMeta : 0, `${pct}% da meta · Situação: ${situacao.texto}`);
+
+      // Vendas do mês por tipo
+      const porTipo = new Map<string, { linhas: number; unidades: number; valor: number }>();
+      for (const v of lista) {
+        const t = porTipo.get(v.tipo) ?? { linhas: 0, unidades: 0, valor: 0 };
+        t.linhas++;
+        t.unidades += v.quantidade || 0;
+        t.valor += v.total;
+        porTipo.set(v.tipo, t);
+      }
+      secao(pdf, "Vendas do mês por tipo");
+      pdf.tabela({
+        cabecalho: ["Tipo", "Linhas", "Unidades", "Valor", "% do vendido"],
+        linhas: [...porTipo.entries()]
+          .sort((a, b) => b[1].valor - a[1].valor)
+          .map(([tipo, t]) => [
+            tipo,
+            formatarNumero(t.linhas, 0),
+            formatarNumero(t.unidades, 0),
+            formatarMoeda(t.valor),
+            vendido ? `${formatarNumero((t.valor / vendido) * 100, 1)}%` : "—",
+          ]),
+        rodape: ["Total", formatarNumero(lista.length, 0), formatarNumero(lista.reduce((s, v) => s + (v.quantidade || 0), 0), 0), formatarMoeda(vendido), "100%"],
+        direita: [1, 2, 3, 4],
+      });
+
+      // Quem mais comprou no mês
+      const porCliente = new Map<string, number>();
+      for (const v of lista) {
+        const n = (v.clienteId && nome.get(v.clienteId)) || v.nomeRelatorio;
+        porCliente.set(n, (porCliente.get(n) ?? 0) + v.total);
+      }
+      secao(pdf, "Clientes que mais compraram no mês (10 maiores)");
+      pdf.tabela({
+        cabecalho: ["#", "Cliente", "Valor"],
+        linhas: [...porCliente.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 10)
+          .map(([n, valor], k) => [String(k + 1), n, formatarMoeda(valor)]),
+        direita: [2],
+        larguras: { 0: 10 },
+      });
+
+      secao(pdf, "Relatórios importados");
+      pdf.tabela({
+        cabecalho: ["Importado em", "Período do relatório", "Arquivo", "Linhas novas", "Repetidas", "Valor somado"],
+        linhas: (importacoes ?? []).map((i) => [
+          `${formatarData(i.importadoEm.slice(0, 10))} ${i.importadoEm.slice(11)}`,
+          `${formatarData(i.periodoInicio)} a ${formatarData(i.periodoFim)}`,
+          i.arquivo,
+          i.linhasNovas.toLocaleString("pt-BR"),
+          i.linhasRepetidas.toLocaleString("pt-BR"),
+          formatarMoeda(i.valorNovo),
+        ]),
+        direita: [3, 4, 5],
+      });
+
+      // Histórico de metas (todos os ciclos com meta ou com venda)
+      const vendidoPorCiclo = new Map<string, number>();
+      for (const v of todas) {
+        const id = cicloDaData(v.data).id;
+        vendidoPorCiclo.set(id, (vendidoPorCiclo.get(id) ?? 0) + v.total);
+      }
+      const metaDe = new Map(metas.map((m) => [m.ciclo, m.valor]));
+      const ids = [...new Set([...metaDe.keys(), ...vendidoPorCiclo.keys()])].sort().reverse();
+      secao(pdf, "Histórico de metas");
+      pdf.tabela({
+        cabecalho: ["Mês", "Meta", "Vendido", "% da meta", "Situação"],
+        linhas: ids.map((id) => {
+          const c = cicloPorId(id);
+          const m = metaDe.get(id) ?? 0;
+          const v = vendidoPorCiclo.get(id) ?? 0;
+          return [c.nome, m ? formatarMoeda(m) : "—", formatarMoeda(v), m ? `${Math.round((v / m) * 100)}%` : "—", situacaoDaMeta(c, m, v).texto];
+        }),
+        direita: [1, 2, 3],
+      });
+      nota(
+        pdf,
+        "Vendido = soma do TOTAL LIQUIDO das linhas do relatório com emissão da NF dentro do ciclo (dia 24 ao dia 23), mais as compras registradas à mão (provisórias). Linhas repetidas entre relatórios não somam de novo.",
+      );
+      salvarPdf(pdf, `metas-e-vendas-${cicloId}.pdf`);
+      avisar("PDF de Metas e Vendas gerado (pasta Downloads).");
+    } catch (e) {
+      avisar(e instanceof Error ? `Não foi possível gerar o PDF: ${e.message}` : "Não foi possível gerar o PDF.", "erro");
+    } finally {
+      setGerandoPdf(false);
+    }
+  }
+
   async function exportar() {
     const clientes = await listarClientes();
     const nome = new Map(clientes.map((c) => [c.id!, c.empresa]));
@@ -184,6 +303,9 @@ export function MetasVendas() {
           </button>
           <button onClick={() => setModal("historico")}>
             <History size={16} aria-hidden /> Histórico de Metas
+          </button>
+          <button onClick={exportarPdf} disabled={gerandoPdf || !vendas}>
+            <FileText size={16} aria-hidden /> {gerandoPdf ? "Gerando PDF…" : "Exportar PDF"}
           </button>
           <button onClick={exportar}>
             <FileDown size={16} aria-hidden /> Exportar Excel

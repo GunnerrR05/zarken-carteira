@@ -1,11 +1,14 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { FileDown } from "lucide-react";
+import { FileDown, FileText } from "lucide-react";
 import { listarClientes, listarVendasPeriodo, type Venda } from "../db/db";
 import { Janela } from "../componentes/Janela";
 import { deISO, formatarData, formatarDiaMes, hoje, nomeMes, paraISO, somarDias } from "../lib/datas";
 import { exportarExcel } from "../lib/excel";
-import { ProdutosVendidos } from "../componentes/ProdutosVendidos";
+import { bonito, ProdutosVendidos, type EstadoProdutos } from "../componentes/ProdutosVendidos";
+import { useAvisos } from "../componentes/Avisos";
+import { barraProgresso, cartoes, imagemDoSvg, novoPdf, nota, salvarPdf, secao } from "../lib/pdf";
+import { medidaTexto } from "../lib/produtos";
 import { formatarMoeda, formatarNumero, normalizar } from "../lib/texto";
 
 /** As 4 categorias do dashboard, cada uma com sua unidade de medida. */
@@ -42,6 +45,12 @@ export function Dashboard() {
   const [uf, setUf] = useState("");
   const [cliente, setCliente] = useState("");
   const [rankingTipo, setRankingTipo] = useState<Tipo>("TINTA");
+  const { avisar } = useAvisos();
+  const [gerandoPdf, setGerandoPdf] = useState(false);
+  const produtosRef = useRef<EstadoProdutos | null>(null);
+  const guardarProdutos = useCallback((e: EstadoProdutos) => {
+    produtosRef.current = e;
+  }, []);
 
   const dados = useLiveQuery(async () => {
     const [vendas, clientes] = await Promise.all([listarVendasPeriodo(de, ate), listarClientes()]);
@@ -120,6 +129,115 @@ export function Dashboard() {
     setCliente("");
   }
 
+  async function exportarPdf() {
+    setGerandoPdf(true);
+    try {
+      const filtros = [
+        `Agrupado por ${agrupar === "mes" ? "mês" : "semana"}`,
+        uf ? `UF: ${uf}` : "Todas as UFs",
+        cliente ? `Cliente: "${cliente}"` : "Todos os clientes",
+      ].join(" · ");
+      const pdf = await novoPdf("Dashboard de Vendas", `${formatarData(de)} a ${formatarData(ate)}`, filtros);
+      const cores: Record<string, [number, number, number]> = {
+        TINTA: [37, 125, 224],
+        PAPEL: [244, 114, 48],
+        "CONSUMÍVEIS": [0, 184, 148],
+        "PEÇA": [242, 166, 0],
+      };
+      cartoes(
+        pdf,
+        totais.map((t) => ({
+          rotulo: t.nome,
+          valor: `${formatarNumero(t.medida, t.unidade === "L" ? 1 : 0)} ${t.unidade}`,
+          detalhe: `${t.unidade !== "un" ? `${formatarNumero(t.unidades, 0)} un · ` : ""}${formatarMoeda(t.valor)}`,
+          cor: cores[t.tipo],
+        })),
+      );
+
+      secao(pdf, `Vendas por ${agrupar === "mes" ? "mês" : "semana"} e categoria (R$)`);
+      await imagemDoSvg(pdf, document.querySelector<SVGSVGElement>(".grafico-barras svg"));
+      pdf.tabela({
+        cabecalho: ["Período", ...CATEGORIAS.map((c) => c.nome), "Total"],
+        linhas: grupos.map((g) => [
+          g.rotulo,
+          ...CATEGORIAS.map((c) => formatarMoeda(g.valores[c.tipo] ?? 0)),
+          formatarMoeda(CATEGORIAS.reduce((s, c) => s + (g.valores[c.tipo] ?? 0), 0)),
+        ]),
+        rodape: ["Total", ...totais.map((t) => formatarMoeda(t.valor)), formatarMoeda(totalGeral)],
+        direita: [1, 2, 3, 4, 5],
+      });
+
+      secao(pdf, "Participação no período (R$)");
+      for (const t of totais) {
+        const fracao = totalGeral ? t.valor / totalGeral : 0;
+        barraProgresso(pdf, fracao, `${t.nome}: ${formatarNumero(fracao * 100, 1)}% · ${formatarMoeda(t.valor)}`, cores[t.tipo]);
+      }
+
+      secao(pdf, `Quem mais comprou ${categoriaRanking.nome.toLowerCase()} (${categoriaRanking.unidade})`);
+      pdf.tabela({
+        cabecalho: ["#", "Cliente", `Quantidade (${categoriaRanking.unidade})`],
+        linhas: ranking.map(([nome, qtd], k) => [String(k + 1), nome, formatarNumero(qtd, categoriaRanking.unidade === "L" ? 1 : 0)]),
+        direita: [2],
+        larguras: { 0: 10 },
+      });
+
+      const p = produtosRef.current;
+      if (p) {
+        secao(pdf, `Produtos vendidos · por ${p.nomeNivel.toLowerCase()}`);
+        if (p.filtros) nota(pdf, p.filtros);
+        const num = (n: number, casas = 0) => formatarNumero(n, casas);
+        const totalTxt = [p.total.litros ? `${num(p.total.litros, 1)} L` : "", p.total.metros ? `${num(p.total.metros)} m` : ""]
+          .filter(Boolean)
+          .join(" · ") || "—";
+        if (p.nivel === "segmento") {
+          pdf.tabela({
+            cabecalho: ["Segmento", "Unidades", "Litros (tinta)", "Metros (papel)", "Valor", "% do valor"],
+            linhas: p.linhas.map((l) => [
+              bonito(l.nome),
+              num(l.unidades),
+              l.litros ? `${num(l.litros, 1)} L` : "—",
+              l.metros ? `${num(l.metros)} m` : "—",
+              formatarMoeda(l.valor),
+              p.total.valor ? `${num((l.valor / p.total.valor) * 100, 1)}%` : "—",
+            ]),
+            rodape: [
+              "Total",
+              num(p.total.unidades),
+              p.total.litros ? `${num(p.total.litros, 1)} L` : "—",
+              p.total.metros ? `${num(p.total.metros)} m` : "—",
+              formatarMoeda(p.total.valor),
+              "100%",
+            ],
+            direita: [1, 2, 3, 4, 5],
+          });
+        } else {
+          pdf.tabela({
+            cabecalho: [p.nivel === "modelo" ? "Modelo" : "Produto", "Código", "Segmento", "Categoria", "Unidades", "Litros / Metros", "Valor"],
+            linhas: p.linhas.map((l) => [
+              l.nome,
+              l.codigo || "—",
+              bonito(l.segmento),
+              bonito(l.categoria),
+              num(l.unidades),
+              medidaTexto(l, num),
+              formatarMoeda(l.valor),
+            ]),
+            rodape: [`Total (${p.linhas.length} linhas)`, "", "", "", num(p.total.unidades), totalTxt, formatarMoeda(p.total.valor)],
+            direita: [4, 5, 6],
+            larguras: { 0: 52 },
+          });
+        }
+      }
+      nota(pdf, "Valores dos relatórios de vendas importados (TOTAL LIQUIDO) e das compras registradas à mão. Unidades = EXPEDIDA; litros e metros = MED.TOT.");
+      salvarPdf(pdf, `dashboard-${de}-a-${ate}.pdf`);
+      avisar("PDF do Dashboard gerado (pasta Downloads).");
+    } catch (e) {
+      avisar(e instanceof Error ? `Não foi possível gerar o PDF: ${e.message}` : "Não foi possível gerar o PDF.", "erro");
+    } finally {
+      setGerandoPdf(false);
+    }
+  }
+
   function exportar() {
     exportarExcel(
       "dashboard.xlsx",
@@ -137,9 +255,14 @@ export function Dashboard() {
       titulo="Dashboard de Vendas"
       resumo={`${formatarData(de)} a ${formatarData(ate)} · ${formatarMoeda(totalGeral)} em Tintas, Papel, Consumíveis e Peças`}
       acoes={
-        <button onClick={exportar}>
-          <FileDown size={16} aria-hidden /> Exportar Excel
-        </button>
+        <>
+          <button className="primario" onClick={exportarPdf} disabled={gerandoPdf || !dados}>
+            <FileText size={16} aria-hidden /> {gerandoPdf ? "Gerando PDF…" : "Exportar PDF"}
+          </button>
+          <button onClick={exportar}>
+            <FileDown size={16} aria-hidden /> Exportar Excel
+          </button>
+        </>
       }
     >
       <div className="filtros">
@@ -262,7 +385,7 @@ export function Dashboard() {
               </div>
             </section>
           </div>
-          <ProdutosVendidos vendas={vendasTodas} />
+          <ProdutosVendidos vendas={vendasTodas} aoMudar={guardarProdutos} />
 
           <p className="dica">
             Os valores vêm dos relatórios de vendas importados em Metas e Vendas (e das compras registradas à mão).

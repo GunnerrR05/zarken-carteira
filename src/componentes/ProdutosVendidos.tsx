@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FileDown, Search } from "lucide-react";
 import type { Venda } from "../db/db";
 import { useOrdenacao } from "./Ordenacao";
@@ -14,10 +14,18 @@ const NIVEIS: { id: Nivel; nome: string; explica: string }[] = [
 
 type Coluna = "nome" | "codigo" | "segmento" | "categoria" | "unidades" | "litros" | "metros" | "medida" | "valor" | "participacao";
 
-const bonito = (t: string) => capitalizar(t).replace(/\bUv\b/, "UV").replace(/\bDt([gf])\b/i, (m) => m.toUpperCase());
+export const bonito = (t: string) => capitalizar(t).replace(/\bUv\b/, "UV").replace(/\bDt([gf])\b/i, (m) => m.toUpperCase());
 
 /** "Produtos vendidos": quantidade (unidades), litros/metros e valor, em 3 níveis, com filtros. */
-export function ProdutosVendidos({ vendas }: { vendas: Venda[] }) {
+export interface EstadoProdutos {
+  nivel: Nivel;
+  nomeNivel: string;
+  filtros: string;
+  linhas: LinhaProduto[];
+  total: { unidades: number; litros: number; metros: number; valor: number };
+}
+
+export function ProdutosVendidos({ vendas, aoMudar }: { vendas: Venda[]; aoMudar?: (e: EstadoProdutos) => void }) {
   const [nivel, setNivel] = useState<Nivel>("segmento");
   const [categoria, setCategoria] = useState("");
   const [segmento, setSegmento] = useState("");
@@ -64,6 +72,19 @@ export function ProdutosVendidos({ vendas }: { vendas: Venda[] }) {
     () => (ordem ? ordenar(linhas) : [...linhas].sort((a, b) => b.valor - a.valor)),
     [linhas, ordem, ordenar],
   );
+
+  // Conta para a tela de cima o que está sendo mostrado (usado no PDF).
+  useEffect(() => {
+    aoMudar?.({
+      nivel,
+      nomeNivel: NIVEIS.find((n) => n.id === nivel)!.nome,
+      filtros: [categoria && `Categoria: ${bonito(categoria)}`, segmento && `Segmento: ${bonito(segmento)}`, busca && `Busca: "${busca}"`]
+        .filter(Boolean)
+        .join(" · "),
+      linhas: visiveis,
+      total,
+    });
+  }, [aoMudar, nivel, categoria, segmento, busca, visiveis, total]);
 
   const num = (n: number, casas = 0) => formatarNumero(n, casas);
   const pct = (v: number) => (total.valor ? `${num((v / total.valor) * 100, 1)}%` : "—");
