@@ -39,6 +39,7 @@ export const COLUNAS = {
   ultimaCompra: ["Última Compra"],
   proximoContato: ["Próximo Contato"],
   arquivado: ["Arquivado"],
+  dataCadastro: ["Data de Cadastro", "Data do cadastro", "Cadastro"],
 } as const;
 
 type Campo = keyof typeof COLUNAS;
@@ -74,7 +75,8 @@ function segmento(s: string): { segmento: string; segmentoOutro: string } {
 
 /** Datas: aceita data do Excel ou texto dd/mm/aaaa. Textos como "Hoje" ou "Atrasado (28/11)" são ignorados. */
 function data(v: unknown): string | null {
-  if (typeof v === "string") return lerDataDigitada(v.trim());
+  // Aceita também data com hora ("30/09/2026 08:47"): usa só a data.
+  if (typeof v === "string") return lerDataDigitada(v.trim().split(/\s+/)[0] ?? "");
   return dataExcel(v);
 }
 
@@ -118,6 +120,8 @@ export function exportarCarteira(clientes: { c: Cliente; situacao: string }[], n
       "Vence CRM em": comoData(c.registroData ? somarDias(c.registroData, VALIDADE_REGISTRO) : null),
       "Interesse em equipamento": c.interesseEquipamento ? "SIM" : "NÃO",
       Observações: c.observacoes,
+      // Coluna extra no fim (a planilha inicial não tem): dá para editar e importar de volta.
+      "Data de Cadastro": comoData(c.dataCadastro),
     })),
   );
 }
@@ -225,6 +229,7 @@ export async function importarCarteira(arquivo: File, opcoes: OpcoesImportacao =
     const registro = data(ler(l, "registro"));
     const ultimaCompra = data(ler(l, "ultimaCompra"));
     const proximo = data(ler(l, "proximoContato"));
+    const cadastro = data(ler(l, "dataCadastro"));
     if (proximo) dados.proximoContato = proximo;
     const arquivar = simNao(lerTexto(l, "arquivado"));
 
@@ -247,6 +252,7 @@ export async function importarCarteira(arquivo: File, opcoes: OpcoesImportacao =
       if (registro && (!existente.registroData || registro > existente.registroData)) existente.registroData = registro;
       // Compra mais nova que a do sistema conta como compra (renova o registro, reativa...).
       if (ultimaCompra) Object.assign(existente, mudancasDaCompra(existente, ultimaCompra));
+      if (cadastro) existente.dataCadastro = cadastro;
       if (arquivar !== null && Boolean(existente.arquivado) !== arquivar) {
         existente.arquivado = arquivar ? 1 : 0;
         existente.arquivadoEm = arquivar ? dia : null;
@@ -277,7 +283,8 @@ export async function importarCarteira(arquivo: File, opcoes: OpcoesImportacao =
         ...dados,
         arquivado: arquivar ? 1 : 0,
         arquivadoEm: arquivar ? dia : null,
-        dataCadastro: dia,
+        // Sem Data de Cadastro na planilha, vale o dia da importação.
+        dataCadastro: cadastro ?? dia,
         ultimaInteracao: null,
         ultimaCompra: ultimaCompra,
         // Sem data de registro na planilha, o registro começa no dia da importação.

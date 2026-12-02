@@ -41,6 +41,7 @@ export function ListarCarteira() {
   const { ordenar, titulo } = useOrdenacao<ClienteInfo, ColunaCarteira>(
     {
       proximo: (i) => i.c.proximoContato,
+      cadastro: (i) => i.c.dataCadastro,
       empresa: (i) => i.c.empresa,
       contato: (i) => i.c.contatoNome,
       cnpj: (i) => somenteDigitos(i.c.cnpjCpf),
@@ -164,6 +165,7 @@ export function ListarCarteira() {
 
 type ColunaCarteira =
   | "proximo"
+  | "cadastro"
   | "empresa"
   | "contato"
   | "cnpj"
@@ -193,6 +195,7 @@ function TabelaCarteira({
         <thead>
           <tr>
             {titulo("proximo", "Próximo Contato")}
+            {titulo("cadastro", "Data de Cadastro")}
             {titulo("empresa", "Empresa")}
             {titulo("contato", "Contato")}
             {titulo("cnpj", "CNPJ/CPF")}
@@ -220,6 +223,7 @@ function TabelaCarteira({
                 <td>
                   <EtiquetaProximoContato i={i} />
                 </td>
+                <td>{formatarData(i.c.dataCadastro)}</td>
                 <td>
                   <b>{i.c.empresa}</b>
                 </td>
@@ -240,7 +244,7 @@ function TabelaCarteira({
           })}
           {lista.length === 0 && (
             <tr>
-              <td colSpan={10} className="vazio">
+              <td colSpan={11} className="vazio">
                 Nenhum cliente encontrado.
               </td>
             </tr>

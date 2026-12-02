@@ -53,10 +53,10 @@ export function ImportarPlanilha() {
       {resultado && (
         <div className="resultado">
           <div>
-            <b>{resultado.novos}</b> clientes novos
+            <b>{resultado.novos}</b> {resultado.novos === 1 ? "cliente novo" : "clientes novos"}
           </div>
           <div>
-            <b>{resultado.atualizados}</b> clientes atualizados
+            <b>{resultado.atualizados}</b> {resultado.atualizados === 1 ? "cliente atualizado" : "clientes atualizados"}
           </div>
           {resultado.ignorados > 0 && (
             <div>

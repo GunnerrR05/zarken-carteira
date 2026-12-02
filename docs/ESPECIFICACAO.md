@@ -98,3 +98,6 @@ Registrar contatos, reativar inativos, oferecer suprimentos na hora certa e acom
   é pulado sem mudar nada; arquivados também são pulados e aparecem como "estava arquivado"; linhas repetidas
   no arquivo entram uma vez só. Resumo com os adicionados e os pulados. Novos começam o registro no dia.
 - **Carteira**: clicar no título da coluna ordena (crescente → decrescente → ordem padrão por urgência).
+- **Data de Cadastro**: coluna na Carteira (ao lado do Próximo Contato, ordenável). Cadastro à mão = dia atual.
+  Importar/Atualizar Planilha leem a coluna "Data de Cadastro" (aceita dd/mm/aaaa, com ou sem hora); sem ela,
+  cliente novo fica com o dia da importação. O Exportar Excel leva essa coluna no fim (depois das 19 da inicial).
