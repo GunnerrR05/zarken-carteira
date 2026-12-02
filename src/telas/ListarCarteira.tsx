@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
+import { Archive, ArchiveRestore, Copy, Eye, FileDown, MessageCircle, Pencil, PhoneCall, ShoppingCart } from "lucide-react";
 import { Janela } from "../componentes/Janela";
+import { EtiquetaProximoContato, EtiquetaSituacao, EtiquetaVip } from "../componentes/Etiquetas";
 import { useAcoesCliente } from "../componentes/AcoesCliente";
 import {
   cidadeUf,
@@ -71,14 +73,33 @@ export function ListarCarteira() {
       resumo={`${total.length} clientes · ${ativos} ativos · ${total.length - ativos} inativos · ${vip} VIP`}
       acoes={
         <>
-          <button onClick={acoes.detalhes}>Ver Detalhes</button>
-          <button onClick={acoes.contato}>Registrar Contato</button>
-          <button onClick={acoes.whatsapp}>Abrir WhatsApp</button>
-          <button onClick={acoes.copiarWhatsapp}>Copiar WhatsApp</button>
-          <button onClick={acoes.compra}>Registrar Compra</button>
-          <button onClick={acoes.editar}>Editar</button>
-          <button onClick={acoes.arquivar}>{selecionado?.c.arquivado ? "Desarquivar" : "Arquivar"}</button>
-          <button onClick={exportar}>Exportar Excel</button>
+          <button className="primario" onClick={acoes.contato} disabled={!selecionado}>
+            <PhoneCall size={16} aria-hidden /> Registrar Contato
+          </button>
+          <button onClick={acoes.whatsapp} disabled={!selecionado}>
+            <MessageCircle size={16} aria-hidden /> Abrir WhatsApp
+          </button>
+          <button onClick={acoes.copiarWhatsapp} disabled={!selecionado}>
+            <Copy size={16} aria-hidden /> Copiar WhatsApp
+          </button>
+          <button onClick={acoes.detalhes} disabled={!selecionado}>
+            <Eye size={16} aria-hidden /> Ver Detalhes
+          </button>
+          <button onClick={acoes.compra} disabled={!selecionado}>
+            <ShoppingCart size={16} aria-hidden /> Registrar Compra
+          </button>
+          <button onClick={acoes.editar} disabled={!selecionado}>
+            <Pencil size={16} aria-hidden /> Editar
+          </button>
+          <button onClick={acoes.arquivar} disabled={!selecionado}>
+            {selecionado?.c.arquivado ? <ArchiveRestore size={16} aria-hidden /> : <Archive size={16} aria-hidden />}
+            {selecionado?.c.arquivado ? "Desarquivar" : "Arquivar"}
+          </button>
+          <span className="espaco" />
+          <button onClick={exportar}>
+            <FileDown size={16} aria-hidden /> Exportar Excel
+          </button>
+          {!selecionado && <span className="dica dica-barra">Clique num cliente para ver as ações.</span>}
         </>
       }
     >
@@ -154,8 +175,8 @@ function TabelaCarteira({
         <thead>
           <tr>
             <th>Próximo Contato</th>
-            <th>Nome</th>
             <th>Empresa</th>
+            <th>Contato</th>
             <th>CNPJ/CPF</th>
             <th>Cidade/UF</th>
             <th>Situação</th>
@@ -168,7 +189,7 @@ function TabelaCarteira({
         <tbody>
           {lista.map((i) => {
             const prox = textoProximoContato(i);
-            const destaque = i.situacao === "INATIVO" || prox.alerta;
+            const destaque = prox.alerta;
             return (
               <tr
                 key={i.id}
@@ -178,17 +199,23 @@ function TabelaCarteira({
                 onClick={() => aoSelecionar(i.id)}
                 onDoubleClick={() => aoAbrir(i.id)}
               >
-                <td className={prox.alerta ? "txt-inativo" : ""}>{prox.texto}</td>
-                <td className="txt-apagado">{i.c.contatoNome || "—"}</td>
-                <td>{i.c.empresa}</td>
+                <td>
+                  <EtiquetaProximoContato i={i} />
+                </td>
+                <td>
+                  <b>{i.c.empresa}</b>
+                </td>
+                <td className={i.c.contatoNome ? "" : "txt-apagado"}>{i.c.contatoNome || "—"}</td>
                 <td>{i.c.cnpjCpf || "—"}</td>
                 <td>{cidadeUf(i.c)}</td>
-                <td className={i.situacao === "ATIVO" ? "txt-ativo" : "txt-inativo"}>
-                  <b>{i.situacao}</b>
+                <td>
+                  <EtiquetaSituacao situacao={i.situacao} />
                 </td>
-                <td>{i.c.vip ? "SIM" : "NÃO"}</td>
-                <td>{i.c.equipamento || "—"}</td>
-                <td>{formatarData(i.ultimaCompra)}</td>
+                <td>
+                  <EtiquetaVip vip={i.c.vip} />
+                </td>
+                <td className={i.c.equipamento ? "" : "txt-apagado"}>{i.c.equipamento || "—"}</td>
+                <td className={i.ultimaCompra ? "" : "txt-apagado"}>{formatarData(i.ultimaCompra)}</td>
                 <td>{formatarTelefone(i.c.telefone)}</td>
               </tr>
             );

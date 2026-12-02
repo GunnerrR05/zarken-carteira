@@ -80,7 +80,7 @@ export function Acesso({ aoLiberar }: { aoLiberar: () => void }) {
     <div className="acesso">
       <form className="acesso-caixa" onSubmit={enviar}>
         <div className="marca">
-          <div className="marca-icone">Z</div>
+          <img className="marca-logo" src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
           <div>
             <div className="marca-nome">Zarken Carteira</div>
             <div className="marca-frase">Nenhum cliente esquecido.</div>

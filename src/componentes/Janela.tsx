@@ -1,29 +1,24 @@
 import type { ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
 
 interface Props {
   titulo: string;
   resumo?: ReactNode;
   children: ReactNode;
-  /** Botões à esquerda do rodapé. O botão Fechar fica sempre à direita. */
+  /** Barra de botões logo abaixo do título. */
   acoes?: ReactNode;
   largura?: "normal" | "larga";
 }
 
-/** Moldura padrão de cada tela: título, conteúdo e rodapé com Fechar. */
+/** Moldura padrão de cada página: título, resumo, barra de ações e conteúdo. */
 export function Janela({ titulo, resumo, children, acoes, largura = "larga" }: Props) {
-  const navegar = useNavigate();
   return (
-    <div className={`janela janela-${largura}`}>
-      <header className="janela-topo">
+    <div className={`pagina pagina-${largura}`}>
+      <header className="cabecalho-pagina">
         <h1>{titulo}</h1>
-        {resumo && <div className="janela-resumo">{resumo}</div>}
+        {resumo && <p>{resumo}</p>}
       </header>
-      <div className="janela-corpo">{children}</div>
-      <footer className="janela-rodape">
-        <div className="acoes">{acoes}</div>
-        <button onClick={() => navegar("/")}>Fechar</button>
-      </footer>
+      {acoes && <div className="barra-acoes">{acoes}</div>}
+      <div className="pagina-corpo">{children}</div>
     </div>
   );
 }

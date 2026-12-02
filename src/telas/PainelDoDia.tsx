@@ -1,6 +1,21 @@
 import { useMemo, useState } from "react";
 import { db } from "../db/db";
+import {
+  AlarmClock,
+  CalendarClock,
+  Eye,
+  MessageCircle,
+  PhoneCall,
+  Snowflake,
+  Star,
+  TrendingDown,
+  UserCheck,
+  UserX,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { Janela, Modal } from "../componentes/Janela";
+import { EtiquetaSituacao, EtiquetaVip } from "../componentes/Etiquetas";
 import { useAcoesCliente } from "../componentes/AcoesCliente";
 import { useAvisos } from "../componentes/Avisos";
 import { cidadeUf, useCarteira, type ClienteInfo } from "../lib/carteira";
@@ -68,69 +83,98 @@ export function PainelDoDia() {
     <Janela
       titulo="Painel do Dia"
       resumo={`${nomeDiaSemana(dia)}, ${formatarData(dia)}`}
-      acoes={
-        <>
-          <button onClick={acoes.contato}>Registrar Contato</button>
-          <button onClick={acoes.whatsapp}>Abrir WhatsApp</button>
-          <button onClick={acoes.detalhes}>Ver Detalhes</button>
-        </>
-      }
     >
-      <div className="cartoes-linha">
-        <section className="bloco">
-          <h3>Resumo da carteira</h3>
-          <div className="cartoes">
-            <Numero rotulo="Clientes" valor={carteira.length} />
-            <Numero rotulo="Ativos" valor={ativos} cor="ativo" />
-            <Numero rotulo="Inativos" valor={carteira.length - ativos} cor="inativo" />
-            <Numero rotulo="VIP" valor={vip.length} />
-          </div>
-        </section>
-        <section className="bloco">
-          <h3>Não deixe esfriar</h3>
-          <div className="cartoes">
-            <Numero rotulo="Contatos atrasados" valor={atrasados} cor="inativo" />
-            <Numero
-              rotulo={`Sem contato há ${DIAS_SEM_CONTATO}+ dias (VIP: ${sem30.filter((i) => i.c.vip).length})`}
-              valor={sem30.length}
-            />
-            <Numero rotulo="Viraram inativos esta semana" valor={viraram} />
-            <Numero rotulo="Registros vencendo ou vencidos" valor={registros} />
-          </div>
-        </section>
-      </div>
+      <section>
+        <h2 className="titulo-secao">Resumo da carteira</h2>
+        <div className="indicadores">
+          <Numero rotulo="Clientes na carteira" valor={carteira.length} icone={Users} />
+          <Numero rotulo="Ativos" valor={ativos} icone={UserCheck} cor="verde" />
+          <Numero rotulo="Inativos" valor={carteira.length - ativos} icone={UserX} cor="vermelho" />
+          <Numero rotulo="Clientes VIP" valor={vip.length} icone={Star} cor="ouro" />
+        </div>
+      </section>
 
-      <h3>Contatar hoje ({itens.length})</h3>
+      <section>
+        <h2 className="titulo-secao">Não deixe esfriar</h2>
+        <div className="indicadores">
+          <Numero
+            rotulo="Contatos atrasados"
+            valor={atrasados}
+            icone={AlarmClock}
+            cor={atrasados ? "vermelho" : undefined}
+          />
+          <Numero
+            rotulo={`Sem contato há ${DIAS_SEM_CONTATO}+ dias`}
+            detalhe={`${sem30.filter((i) => i.c.vip).length} são VIP`}
+            valor={sem30.length}
+            icone={Snowflake}
+          />
+          <Numero rotulo="Viraram inativos esta semana" valor={viraram} icone={TrendingDown} />
+          <Numero
+            rotulo="Registros vencendo ou vencidos"
+            valor={registros}
+            icone={CalendarClock}
+            cor={registros ? "vermelho" : undefined}
+          />
+        </div>
+      </section>
+
+      <div className="titulo-com-acoes">
+        <h2 className="titulo-secao">Contatar hoje · {itens.length}</h2>
+        <div className="acoes">
+          <button className="primario" onClick={acoes.contato} disabled={!selecionado}>
+            <PhoneCall size={16} aria-hidden /> Registrar Contato
+          </button>
+          <button onClick={acoes.whatsapp} disabled={!selecionado}>
+            <MessageCircle size={16} aria-hidden /> Abrir WhatsApp
+          </button>
+          <button onClick={acoes.detalhes} disabled={!selecionado}>
+            <Eye size={16} aria-hidden /> Ver Detalhes
+          </button>
+        </div>
+      </div>
       <div className="tabela-caixa">
         <table className="tabela">
           <thead>
             <tr>
+              <th>Motivo</th>
               <th>Empresa</th>
-              <th>Nome</th>
+              <th>Contato</th>
               <th>Cidade/UF</th>
               <th>Situação</th>
               <th>VIP</th>
               <th>Equipamento</th>
-              <th>Motivo</th>
             </tr>
           </thead>
           <tbody>
             {itens.map(({ i, motivo, prioridade }) => (
               <tr
                 key={i.id}
-                className={`${prioridade <= 2 ? "linha-alerta" : ""} ${i.id === selecionadoId ? "selecionada" : ""}`}
+                className={i.id === selecionadoId ? "selecionada" : ""}
                 onClick={() => setSelecionadoId(i.id)}
                 onDoubleClick={() => acoes.contato()}
               >
-                <td>{i.c.empresa}</td>
-                <td className="txt-apagado">{i.c.contatoNome || "—"}</td>
-                <td>{cidadeUf(i.c)}</td>
-                <td className={i.situacao === "ATIVO" ? "txt-ativo" : "txt-inativo"}>
-                  <b>{i.situacao}</b>
+                <td>
+                  <span
+                    className={`pilula ${
+                      prioridade <= 2 ? "pilula-vermelha" : prioridade === 3 ? "pilula-laranja" : "pilula-azul"
+                    }`}
+                  >
+                    {motivo}
+                  </span>
                 </td>
-                <td>{i.c.vip ? "SIM" : "NÃO"}</td>
-                <td>{i.c.equipamento || "—"}</td>
-                <td className={prioridade <= 2 ? "txt-inativo" : ""}>{motivo}</td>
+                <td>
+                  <b>{i.c.empresa}</b>
+                </td>
+                <td className={i.c.contatoNome ? "" : "txt-apagado"}>{i.c.contatoNome || "—"}</td>
+                <td>{cidadeUf(i.c)}</td>
+                <td>
+                  <EtiquetaSituacao situacao={i.situacao} />
+                </td>
+                <td>
+                  <EtiquetaVip vip={i.c.vip} />
+                </td>
+                <td className={i.c.equipamento ? "" : "txt-apagado"}>{i.c.equipamento || "—"}</td>
               </tr>
             ))}
             {itens.length === 0 && (
@@ -152,11 +196,29 @@ export function PainelDoDia() {
   );
 }
 
-function Numero({ rotulo, valor, cor }: { rotulo: string; valor: number; cor?: "ativo" | "inativo" }) {
+function Numero({
+  rotulo,
+  valor,
+  icone: Icone,
+  cor,
+  detalhe,
+}: {
+  rotulo: string;
+  valor: number;
+  icone: LucideIcon;
+  cor?: "verde" | "vermelho" | "ouro";
+  detalhe?: string;
+}) {
   return (
-    <div className="cartao">
-      <div className="cartao-rotulo">{rotulo}</div>
-      <div className={`cartao-valor ${cor ? `txt-${cor}` : ""}`}>{valor}</div>
+    <div className={`indicador ${cor ? `indicador-${cor}` : ""}`}>
+      <div className="indicador-icone">
+        <Icone size={20} aria-hidden />
+      </div>
+      <div>
+        <div className="numero">{valor}</div>
+        <div className="rotulo">{rotulo}</div>
+        {detalhe && <div className="detalhe">{detalhe}</div>}
+      </div>
     </div>
   );
 }

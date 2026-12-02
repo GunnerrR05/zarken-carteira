@@ -9,7 +9,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icone.svg"],
+      includeAssets: ["favicon.ico", "logo.png"],
       manifest: {
         name: "Zarken Carteira",
         short_name: "Zarken Carteira",
@@ -17,8 +17,8 @@ export default defineConfig({
         lang: "pt-BR",
         display: "standalone",
         start_url: ".",
-        background_color: "#E6E5E1",
-        theme_color: "#4A6B8A",
+        background_color: "#E1E0DC",
+        theme_color: "#4F6F8E",
         icons: [
           { src: "icone-192.png", sizes: "192x192", type: "image/png" },
           { src: "icone-512.png", sizes: "512x512", type: "image/png" },

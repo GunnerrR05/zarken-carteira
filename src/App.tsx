@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, pedirArmazenamentoPermanente } from "./db/db";
 import { AvisosProvider } from "./componentes/Avisos";
 import { Acesso } from "./telas/Acesso";
-import { Menu } from "./telas/Menu";
+import { Lateral } from "./componentes/Lateral";
 import { ImportarPlanilha } from "./telas/ImportarPlanilha";
 import { ListarCarteira } from "./telas/ListarCarteira";
 import { CadastrarCliente } from "./telas/CadastrarCliente";
@@ -77,16 +77,20 @@ export function App() {
       ) : (
         <SessaoContexto.Provider value={{ bloquear, frase: config?.frase ?? "", statusBackup }}>
           <HashRouter>
-            <Routes>
-              <Route path="/" element={<Menu />} />
-              <Route path="/painel" element={<PainelDoDia />} />
-              <Route path="/cadastrar" element={<CadastrarCliente />} />
-              <Route path="/editar/:id" element={<CadastrarCliente />} />
-              <Route path="/buscar" element={<BuscarCliente />} />
-              <Route path="/carteira" element={<ListarCarteira />} />
-              <Route path="/importar" element={<ImportarPlanilha />} />
-              <Route path="*" element={<EmConstrucao />} />
-            </Routes>
+            <div className="estrutura">
+              <Lateral />
+              <main className="conteudo">
+                <Routes>
+                  <Route path="/" element={<PainelDoDia />} />
+                  <Route path="/cadastrar" element={<CadastrarCliente />} />
+                  <Route path="/editar/:id" element={<CadastrarCliente />} />
+                  <Route path="/buscar" element={<BuscarCliente />} />
+                  <Route path="/carteira" element={<ListarCarteira />} />
+                  <Route path="/importar" element={<ImportarPlanilha />} />
+                  <Route path="*" element={<EmConstrucao />} />
+                </Routes>
+              </main>
+            </div>
           </HashRouter>
         </SessaoContexto.Provider>
       )}
