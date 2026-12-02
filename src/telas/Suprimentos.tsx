@@ -7,7 +7,7 @@ import { EtiquetaVip } from "../componentes/Etiquetas";
 import { cidadeUf } from "../lib/carteira";
 import { formatarData, formatarDiaMes, hoje, somarDias } from "../lib/datas";
 import { exportarExcel } from "../lib/excel";
-import { adiarOferta, alterarCiclo, ofertaDe, registrarOferta } from "../lib/acoes";
+import { adiarOferta, alterarCiclo, marcarComprouOferta, ofertaDe, registrarOferta } from "../lib/acoes";
 import { ANTECEDENCIA, CICLOS, useSuprimentos, type InfoSuprimento } from "../lib/suprimentos";
 
 function textoProxima(s: InfoSuprimento): { texto: string; cor: string } {
@@ -33,6 +33,12 @@ export function Suprimentos() {
         if (selecionado) await registrarOferta(selecionado.i.c);
       },
     },
+    compra: {
+      rotulo: "Comprou",
+      aoSalvar: async (dados) => {
+        if (selecionado) await marcarComprouOferta(selecionado.i.id, dados?.data ?? hoje());
+      },
+    },
   });
 
   const mes = hoje().slice(0, 7);
@@ -44,7 +50,8 @@ export function Suprimentos() {
       semana: l.filter((s) => s.estado === "semana").length,
       compraram: l.filter((s) => {
         const o = ofertaDe(s.i.c);
-        return o.resultado === "Comprou" && o.ultimaOferta?.startsWith(mes);
+        // Conta pela data da compra (ofertas antigas, sem essa data, pela data da oferta).
+        return o.resultado === "Comprou" && (o.compradoEm ?? o.ultimaOferta ?? "").startsWith(mes);
       }).length,
     };
   }, [lista, mes]);

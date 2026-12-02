@@ -46,7 +46,7 @@ export function mudancasDaCompra(c: Cliente, data: DataISO): Partial<Cliente> {
     }
     // Comprou depois de uma oferta de suprimentos.
     if (c.suprimentos?.ultimaOferta && data >= c.suprimentos.ultimaOferta) {
-      mudancas.suprimentos = { ...c.suprimentos, resultado: "Comprou", adiadoAte: null };
+      mudancas.suprimentos = { ...c.suprimentos, resultado: "Comprou", adiadoAte: null, compradoEm: data };
     }
   }
   if (!c.registroData || data > c.registroData) {
@@ -96,6 +96,15 @@ export async function marcarReativacao(c: Cliente, status: "Reativado" | "Perdid
       reativadoEm: status === "Reativado" ? hoje() : r.reativadoEm,
       perdidoEm: status === "Perdido" ? hoje() : null,
     },
+  });
+}
+
+/** "Comprou" na tela de Suprimentos: a oferta deu certo, mesmo sem oferta registrada antes. */
+export async function marcarComprouOferta(clienteId: number, data: DataISO) {
+  const c = await obterCliente(clienteId);
+  if (!c) return;
+  await atualizarCliente(clienteId, {
+    suprimentos: { ...ofertaDe(c), resultado: "Comprou", adiadoAte: null, compradoEm: data },
   });
 }
 

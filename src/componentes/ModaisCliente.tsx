@@ -93,7 +93,8 @@ export interface ExtraModal {
   /** Texto extra no título (ex.: "Tentativa de reativação"). */
   rotulo?: string;
   /** Executado depois de salvar. */
-  aoSalvar?: () => Promise<void>;
+  /** Executado depois de salvar (na compra, recebe a data da compra). */
+  aoSalvar?: (dados?: { data: string }) => Promise<void>;
 }
 
 export function ModalRegistrarContato({ i, aoFechar, extra }: { i: ClienteInfo; aoFechar: () => void; extra?: ExtraModal }) {
@@ -240,7 +241,7 @@ export function ModalRegistrarCompra({ i, aoFechar, extra }: { i: ClienteInfo; a
     if (data > hoje()) return avisar("A data da compra não pode ser no futuro.", "erro");
     if (total === null || total <= 0) return avisar("Informe o valor da compra.", "erro");
     await registrarCompraManual(i.c, { data, total, tipo, descricao: descricao.trim() });
-    await extra?.aoSalvar?.();
+    await extra?.aoSalvar?.({ data });
     avisar("Compra registrada. O cliente está ativo de novo.");
     aoFechar();
   }

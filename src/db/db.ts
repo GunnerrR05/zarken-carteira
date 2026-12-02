@@ -72,6 +72,8 @@ export interface OfertaSuprimentos {
   ultimaOferta: DataISO | null;
   resultado: "" | "Ofertado" | "Comprou" | "Adiado";
   adiadoAte: DataISO | null;
+  /** Data da compra que veio depois da oferta (conta no cartão "Compraram após a oferta"). */
+  compradoEm?: DataISO | null;
 }
 
 export interface Contato {
