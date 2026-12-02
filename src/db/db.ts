@@ -594,3 +594,89 @@ export async function excluirCliente(id: number) {
     if (regravados.length) await db.compromissos.bulkPut(regravados);
   });
 }
+
+/* ---------- Excluir relatório importado ---------- */
+
+export interface ResultadoExclusaoRelatorio {
+  vendasRemovidas: number;
+  clientesRecalculados: number;
+}
+
+/**
+ * Exclui um relatório importado: as vendas dele saem (meta, histórico e dashboard),
+ * a última compra dos clientes afetados é recalculada com as vendas que sobraram e a
+ * lista de "nomes sem cliente" é refeita. Depois dá para importar o arquivo de novo.
+ * O registro de 90 dias que uma compra renovou não volta atrás.
+ */
+export async function excluirImportacao(importacaoId: number): Promise<ResultadoExclusaoRelatorio> {
+  const doRelatorio = await abrirVendas(await db.vendas.where("importacaoId").equals(importacaoId).toArray());
+  // Datas de compra que somem, por cliente.
+  const datasRemovidas = new Map<number, Set<DataISO>>();
+  // Nomes "sem cliente" que estavam neste relatório (só esses são refeitos).
+  const nomesSemCliente = new Set(doRelatorio.filter((v) => v.clienteId === null).map((v) => v.nomeRelatorio));
+  for (const v of doRelatorio) {
+    if (v.clienteId === null) continue;
+    const s = datasRemovidas.get(v.clienteId) ?? new Set<DataISO>();
+    s.add(v.data);
+    datasRemovidas.set(v.clienteId, s);
+  }
+
+  await db.transaction("rw", db.vendas, db.importacoes, async () => {
+    await db.vendas.where("importacaoId").equals(importacaoId).delete();
+    await db.importacoes.delete(importacaoId);
+  });
+
+  // Recalcula a última compra de quem perdeu a compra mais recente.
+  let clientesRecalculados = 0;
+  for (const [clienteId, datas] of datasRemovidas) {
+    const c = await obterCliente(clienteId);
+    if (!c?.ultimaCompra || !datas.has(c.ultimaCompra)) continue;
+    const restantes = await listarVendasCliente(clienteId); // mais recente primeiro
+    const nova = restantes[0]?.data ?? null;
+    if (nova !== c.ultimaCompra) {
+      await atualizarCliente(clienteId, { ultimaCompra: nova });
+      clientesRecalculados++;
+    }
+  }
+
+  await refazerPendencias(nomesSemCliente);
+  return { vendasRemovidas: doRelatorio.length, clientesRecalculados };
+}
+
+/**
+ * Refaz as pendências ("nomes sem cliente") destes nomes, com as vendas sem cliente que sobraram.
+ * Nome que não tem mais venda sai da lista.
+ */
+export async function refazerPendencias(nomes: Set<string>) {
+  if (nomes.size === 0) return;
+  // Impressão digital de cada nome → nome (uma consulta só para todos).
+  const digitais = new Map<string, string>();
+  for (const n of nomes) digitais.set(await digitalNome(n), n);
+  const restantes = (await abrirVendas(await db.vendas.where("nome").anyOf([...digitais.keys()]).toArray())).filter(
+    (v) => v.clienteId === null && !v.manual,
+  );
+  const porDigital = new Map<string, Venda[]>();
+  for (const v of restantes) {
+    const d = await digitalNome(v.nomeRelatorio);
+    porDigital.set(d, [...(porDigital.get(d) ?? []), v]);
+  }
+  const apagar = [...digitais.keys()].filter((d) => !porDigital.has(d));
+  const gravar = await Promise.all(
+    [...porDigital.entries()].map(async ([nome, vendas]) => {
+      const maisRecente = vendas.reduce((a, b) => (b.data > a.data ? b : a));
+      const p: Pendencia = {
+        nomeRelatorio: maisRecente.nomeRelatorio,
+        cidade: maisRecente.cidade,
+        uf: maisRecente.uf,
+        linhas: vendas.length,
+        total: vendas.reduce((t, v) => t + v.total, 0),
+        ultimaCompra: maisRecente.data,
+      };
+      return { nome, x: await cifrar(p) };
+    }),
+  );
+  await db.transaction("rw", db.pendencias, async () => {
+    if (apagar.length) await db.pendencias.bulkDelete(apagar);
+    if (gravar.length) await db.pendencias.bulkPut(gravar);
+  });
+}

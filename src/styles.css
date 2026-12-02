@@ -1529,3 +1529,19 @@ button.perigo-forte:hover:not(:disabled) {
   font-weight: 600;
   padding: 9px 10px;
 }
+.tabela button.botao-icone {
+  padding: 0.25em 0.7em;
+  font-size: 0.9em;
+}
+.barra-andando {
+  width: 40% !important;
+  animation: barra-andando 1.1s ease-in-out infinite alternate;
+}
+@keyframes barra-andando {
+  from {
+    margin-left: 0;
+  }
+  to {
+    margin-left: 60%;
+  }
+}

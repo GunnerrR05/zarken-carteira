@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { AlertTriangle, CalendarRange, FileDown, History, ListOrdered, Target, TrendingUp, Upload, Wallet } from "lucide-react";
+import { AlertTriangle, CalendarRange, FileDown, History, ListOrdered, Target, Trash2, TrendingUp, Upload, Wallet } from "lucide-react";
 import {
   listarClientes,
   listarImportacoes,
@@ -10,6 +10,8 @@ import {
   obterMeta,
   salvarMeta,
   type Venda,
+  excluirImportacao,
+  type Importacao,
 } from "../db/db";
 import { Janela, Modal } from "../componentes/Janela";
 import { useAvisos } from "../componentes/Avisos";
@@ -46,7 +48,8 @@ function situacaoDaMeta(ciclo: CicloMeta, meta: number, vendido: number, dia = h
 }
 
 export function MetasVendas() {
-  const { avisar } = useAvisos();
+  const { avisar, confirmar } = useAvisos();
+  const [excluindo, setExcluindo] = useState<number | null>(null);
   const ciclos = useMemo(() => ultimosCiclos(13), []);
   const [cicloId, setCicloId] = useState(ciclos[0].id);
   const ciclo = cicloPorId(cicloId);
@@ -94,6 +97,46 @@ export function MetasVendas() {
       avisar(e instanceof Error ? e.message : "Não foi possível importar o relatório.", "erro");
     } finally {
       setProgresso(null);
+    }
+  }
+
+  async function excluirRelatorio(i: Importacao) {
+    const ok = await confirmar(
+      "Excluir relatório",
+      <>
+        <p style={{ marginTop: 0 }}>
+          Excluir o relatório <b>{i.arquivo}</b> ({formatarData(i.periodoInicio)} a {formatarData(i.periodoFim)})?{" "}
+          <b>Isso não pode ser desfeito.</b>
+        </p>
+        <ul className="passos">
+          <li>
+            As <b>{i.linhasNovas.toLocaleString("pt-BR")}</b> linhas que ele trouxe ({formatarMoeda(i.valorNovo)}) saem da
+            meta, do histórico e do Dashboard.
+          </li>
+          <li>A última compra dos clientes é recalculada com as vendas que sobrarem.</li>
+          <li>Depois, se quiser, é só importar o arquivo de novo.</li>
+        </ul>
+        <p className="dica">
+          O registro de 90 dias que uma compra desse relatório renovou não volta atrás. Compras registradas à mão não
+          são apagadas.
+        </p>
+      </>,
+      "Excluir relatório",
+      "Cancelar",
+      true,
+    );
+    if (!ok) return;
+    setExcluindo(i.id!);
+    try {
+      const r = await excluirImportacao(i.id!);
+      avisar(
+        `Relatório excluído: ${r.vendasRemovidas.toLocaleString("pt-BR")} linhas removidas` +
+          (r.clientesRecalculados ? `, última compra recalculada em ${r.clientesRecalculados} clientes.` : "."),
+      );
+    } catch (e) {
+      avisar(e instanceof Error ? e.message : "Não foi possível excluir o relatório.", "erro");
+    } finally {
+      setExcluindo(null);
     }
   }
 
@@ -248,6 +291,7 @@ export function MetasVendas() {
                 <th>Linhas novas</th>
                 <th>Repetidas (ignoradas)</th>
                 <th>Valor somado</th>
+                <th aria-label="Ações" />
               </tr>
             </thead>
             <tbody>
@@ -263,11 +307,21 @@ export function MetasVendas() {
                   <td>{i.linhasNovas.toLocaleString("pt-BR")}</td>
                   <td>{i.linhasRepetidas.toLocaleString("pt-BR")}</td>
                   <td>{formatarMoeda(i.valorNovo)}</td>
+                  <td>
+                    <button
+                      className="perigo botao-icone"
+                      onClick={() => excluirRelatorio(i)}
+                      disabled={excluindo !== null || !!progresso}
+                      title="Excluir este relatório"
+                    >
+                      <Trash2 size={15} aria-hidden /> {excluindo === i.id ? "Excluindo…" : "Excluir"}
+                    </button>
+                  </td>
                 </tr>
               ))}
               {importacoes?.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="vazio">
+                  <td colSpan={7} className="vazio">
                     Nenhum relatório importado ainda.
                   </td>
                 </tr>
@@ -277,6 +331,18 @@ export function MetasVendas() {
         </div>
         <p className="dica">Linha que já foi importada não é somada de novo, mesmo se o relatório repetir o período.</p>
       </section>
+
+      {excluindo !== null && (
+        <div className="modal-fundo">
+          <div className="modal" style={{ width: 420 }}>
+            <h2>Excluindo relatório…</h2>
+            <p>Tirando as vendas e recalculando os clientes. Não feche o app.</p>
+            <div className="barra">
+              <div className="barra-cheia barra-andando" />
+            </div>
+          </div>
+        </div>
+      )}
 
       {progresso && (
         <div className="modal-fundo">
