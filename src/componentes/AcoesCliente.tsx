@@ -2,16 +2,17 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAvisos } from "./Avisos";
 import { ModalDetalhes, ModalRegistrarCompra, ModalRegistrarContato, type ExtraModal } from "./ModaisCliente";
+import { ModalMensagem } from "./ModalMensagem";
 import type { ClienteInfo } from "../lib/carteira";
 import { arquivarCliente } from "../lib/acoes";
 import { abrirWhatsApp, copiarTexto, numeroWhatsApp } from "../lib/whatsapp";
 
-type ModalAberto = "detalhes" | "contato" | "compra" | null;
+type ModalAberto = "detalhes" | "contato" | "compra" | "mensagem" | null;
 
 /** Ações que aparecem em várias telas (carteira, painel, busca). */
 export function useAcoesCliente(
   selecionado: ClienteInfo | undefined,
-  extras?: { contato?: ExtraModal; compra?: ExtraModal },
+  extras?: { contato?: ExtraModal; compra?: ExtraModal; modeloMensagem?: string },
 ) {
   const { avisar, confirmar } = useAvisos();
   const navegar = useNavigate();
@@ -29,6 +30,7 @@ export function useAcoesCliente(
     detalhes: () => exigir() && setModal("detalhes"),
     contato: () => exigir() && setModal("contato"),
     compra: () => exigir() && setModal("compra"),
+    mensagem: () => exigir() && setModal("mensagem"),
     editar: () => {
       const i = exigir();
       if (i) navegar(`/editar/${i.id}`);
@@ -73,6 +75,8 @@ export function useAcoesCliente(
     selecionado && modal ? (
       modal === "detalhes" ? (
         <ModalDetalhes i={selecionado} aoFechar={fechar} />
+      ) : modal === "mensagem" ? (
+        <ModalMensagem i={selecionado} aoFechar={fechar} modeloInicial={extras?.modeloMensagem} />
       ) : modal === "contato" ? (
         <ModalRegistrarContato i={selecionado} aoFechar={fechar} extra={extras?.contato} />
       ) : (

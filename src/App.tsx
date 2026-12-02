@@ -6,6 +6,7 @@ import { bloquearDados } from "./lib/seguranca";
 import { AvisosProvider } from "./componentes/Avisos";
 import { Acesso } from "./telas/Acesso";
 import { Lateral } from "./componentes/Lateral";
+import { Lembretes } from "./componentes/Lembretes";
 import { ImportarPlanilha } from "./telas/ImportarPlanilha";
 import { ListarCarteira } from "./telas/ListarCarteira";
 import { CadastrarCliente } from "./telas/CadastrarCliente";
@@ -16,6 +17,9 @@ import { MetasVendas } from "./telas/MetasVendas";
 import { Reativacao } from "./telas/Reativacao";
 import { Suprimentos } from "./telas/Suprimentos";
 import { FollowUps } from "./telas/FollowUps";
+import { Dashboard } from "./telas/Dashboard";
+import { Mensagens } from "./telas/Mensagens";
+import { Agenda } from "./telas/Agenda";
 
 interface Sessao {
   bloquear: () => void;
@@ -99,10 +103,14 @@ export function App() {
                   <Route path="/reativacao" element={<Reativacao />} />
                   <Route path="/suprimentos" element={<Suprimentos />} />
                   <Route path="/followups" element={<FollowUps />} />
+                  <Route path="/dashboard" element={<Dashboard />} />
+                  <Route path="/mensagens" element={<Mensagens />} />
+                  <Route path="/agenda" element={<Agenda />} />
                   <Route path="*" element={<EmConstrucao />} />
                 </Routes>
               </main>
             </div>
+            <Lembretes />
           </HashRouter>
         </SessaoContexto.Provider>
       )}

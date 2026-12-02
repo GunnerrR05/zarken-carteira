@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { CalendarClock, Eye, MessageCircle, PhoneCall } from "lucide-react";
+import { CalendarClock, Eye, MessageCircle, PhoneCall, MessageSquareText } from "lucide-react";
 import { atualizarCliente, listarClientes, ultimosContatos } from "../db/db";
 import { Campo, Janela, Modal } from "../componentes/Janela";
 import { useAcoesCliente } from "../componentes/AcoesCliente";
@@ -63,6 +63,9 @@ export function FollowUps() {
           </button>
           <button onClick={acoes.whatsapp} disabled={!selecionado}>
             <MessageCircle size={16} aria-hidden /> Abrir WhatsApp
+          </button>
+          <button onClick={acoes.mensagem} disabled={!selecionado}>
+            <MessageSquareText size={16} aria-hidden /> Copiar Mensagem
           </button>
           <button onClick={() => setReagendando(true)} disabled={!selecionado}>
             <CalendarClock size={16} aria-hidden /> Reagendar

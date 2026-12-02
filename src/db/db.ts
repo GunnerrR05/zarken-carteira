@@ -174,6 +174,41 @@ interface MetaGuardada {
   ciclo: string;
   x: Cifra;
 }
+/** Mensagem copiada para um cliente (para "Ver quem já recebeu"). */
+export interface Envio {
+  id?: number;
+  clienteId: number;
+  modeloId: string;
+  modeloNome: string;
+  versao: number;
+  data: DataISO;
+  hora: string;
+}
+interface EnvioGuardado {
+  id?: number;
+  clienteId: number;
+  modeloId: string;
+  x: Cifra;
+}
+export type StatusCompromisso = "Agendado" | "Concluído" | "Cancelado";
+export interface Compromisso {
+  id?: number;
+  titulo: string;
+  data: DataISO;
+  hora: string; // "" = dia inteiro
+  clienteId: number | null;
+  local: string;
+  observacoes: string;
+  status: StatusCompromisso;
+  /** Minutos antes para avisar (null = sem lembrete). */
+  lembreteMin: number | null;
+  avisado?: boolean;
+}
+interface CompromissoGuardado {
+  id?: number;
+  data: DataISO;
+  x: Cifra;
+}
 
 class BancoCarteira extends Dexie {
   clientes!: EntityTable<ClienteGuardado, "id">;
@@ -183,6 +218,8 @@ class BancoCarteira extends Dexie {
   vinculos!: EntityTable<VinculoGuardado, "nome">;
   metas!: EntityTable<MetaGuardada, "ciclo">;
   pendencias!: EntityTable<PendenciaGuardada, "nome">;
+  envios!: EntityTable<EnvioGuardado, "id">;
+  compromissos!: EntityTable<CompromissoGuardado, "id">;
   configuracoes!: EntityTable<Configuracao, "chave">;
 
   constructor() {
@@ -199,6 +236,10 @@ class BancoCarteira extends Dexie {
     this.version(2).stores({
       vendas: "++id, &chave, nome, data, clienteId, importacaoId, manual",
       pendencias: "nome",
+    });
+    this.version(3).stores({
+      envios: "++id, clienteId, modeloId",
+      compromissos: "++id, data",
     });
   }
 }
@@ -460,4 +501,48 @@ export async function salvarMeta(ciclo: string, valor: number) {
 export async function listarMetas(): Promise<Meta[]> {
   const guardadas = await db.metas.toArray();
   return Promise.all(guardadas.map((g) => decifrar<Meta>(g.x)));
+}
+
+/* ---------- Mensagens enviadas ---------- */
+
+export async function registrarEnvio(e: Omit<Envio, "id">) {
+  await db.envios.add({ clienteId: e.clienteId, modeloId: e.modeloId, x: await cifrar(e) });
+}
+
+export async function listarEnvios(modeloId?: string): Promise<Envio[]> {
+  const guardados = modeloId
+    ? await db.envios.where("modeloId").equals(modeloId).toArray()
+    : await db.envios.toArray();
+  const abertos = await Promise.all(guardados.map(async (g) => ({ ...(await decifrar<Envio>(g.x)), id: g.id })));
+  return abertos.sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
+}
+
+export async function enviosDoCliente(clienteId: number): Promise<Envio[]> {
+  const guardados = await db.envios.where("clienteId").equals(clienteId).toArray();
+  return Promise.all(guardados.map(async (g) => ({ ...(await decifrar<Envio>(g.x)), id: g.id })));
+}
+
+/* ---------- Agenda ---------- */
+
+async function abrirCompromissos(guardados: CompromissoGuardado[]): Promise<Compromisso[]> {
+  const abertos = await Promise.all(guardados.map(async (g) => ({ ...(await decifrar<Compromisso>(g.x)), id: g.id })));
+  return abertos.sort((a, b) => (a.data + (a.hora || "00:00")).localeCompare(b.data + (b.hora || "00:00")));
+}
+
+export async function listarCompromissos(inicio: DataISO, fim: DataISO): Promise<Compromisso[]> {
+  return abrirCompromissos(await db.compromissos.where("data").between(inicio, fim, true, true).toArray());
+}
+
+export async function salvarCompromisso(c: Compromisso): Promise<number> {
+  const { id, ...resto } = c;
+  const guardado = { data: c.data, x: await cifrar(resto) };
+  if (id) {
+    await db.compromissos.put({ id, ...guardado });
+    return id;
+  }
+  return (await db.compromissos.add(guardado)) as number;
+}
+
+export async function excluirCompromisso(id: number) {
+  await db.compromissos.delete(id);
 }

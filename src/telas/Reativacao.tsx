@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { CircleCheck, CircleX, Copy, Eye, FileDown, MessageCircle, PhoneCall, Undo2 } from "lucide-react";
-import { lerConfig, salvarConfig } from "../db/db";
+import { useMemo, useState } from "react";
+import { CircleCheck, CircleX, Eye, FileDown, MessageCircle, MessageSquareText, PhoneCall, Undo2 } from "lucide-react";
 import { Campo, Janela, Modal } from "../componentes/Janela";
 import { useAcoesCliente } from "../componentes/AcoesCliente";
 import { useAvisos } from "../componentes/Avisos";
@@ -9,11 +8,6 @@ import { cidadeUf, useCarteira, type ClienteInfo } from "../lib/carteira";
 import { formatarData, hoje } from "../lib/datas";
 import { exportarExcel } from "../lib/excel";
 import { marcarReativacao, reativacaoDe, registrarTentativa } from "../lib/acoes";
-import { copiarTexto } from "../lib/whatsapp";
-import { preencherMensagem } from "../lib/mensagens";
-
-const MENSAGEM_PADRAO =
-  "{saudacao}, {nome}! Tudo bem? Faz um tempo que a gente não conversa, como estão as coisas por aí na {empresa}? Se precisar de algo, estou à disposição 😊";
 
 const COR_STATUS: Record<string, string> = {
   "Não iniciado": "pilula-cinza",
@@ -30,12 +24,7 @@ export function Reativacao() {
   const [aba, setAba] = useState<Aba>("compraram");
   const [mostrarPerdidos, setMostrarPerdidos] = useState(false);
   const [selecionadoId, setSelecionadoId] = useState<number | null>(null);
-  const [mensagem, setMensagem] = useState("");
   const [perdendo, setPerdendo] = useState<ClienteInfo | null>(null);
-
-  useEffect(() => {
-    lerConfig("mensagemReativacao", MENSAGEM_PADRAO).then(setMensagem);
-  }, []);
 
   const inativos = useMemo(() => (carteira ?? []).filter((i) => i.situacao === "INATIVO"), [carteira]);
   const mesAtual = hoje().slice(0, 7);
@@ -57,13 +46,8 @@ export function Reativacao() {
         if (selecionado) await registrarTentativa(selecionado.c);
       },
     },
+    modeloMensagem: aba === "compraram" ? "reativacao" : "cadastro",
   });
-
-  async function copiar() {
-    if (!selecionado) return;
-    const ok = await copiarTexto(preencherMensagem(mensagem, selecionado.c));
-    avisar(ok ? "Mensagem copiada. É só colar no WhatsApp." : "Não foi possível copiar.", ok ? "ok" : "erro");
-  }
 
   async function reativado() {
     if (!selecionado) return;
@@ -119,6 +103,9 @@ export function Reativacao() {
           </button>
           <button onClick={acoes.whatsapp} disabled={!selecionado}>
             <MessageCircle size={16} aria-hidden /> Abrir WhatsApp
+          </button>
+          <button onClick={acoes.mensagem} disabled={!selecionado}>
+            <MessageSquareText size={16} aria-hidden /> Copiar Mensagem
           </button>
           <button onClick={acoes.compra} disabled={!selecionado}>
             <CircleCheck size={16} aria-hidden /> Registrar Compra
@@ -222,30 +209,6 @@ export function Reativacao() {
           </tbody>
         </table>
       </div>
-
-      <section className="caixa-mensagem">
-        <div className="titulo-com-acoes">
-          <h2 className="titulo-secao">Mensagem da campanha (o nome entra sozinho)</h2>
-          <div className="acoes">
-            <button onClick={() => salvarConfig("mensagemReativacao", mensagem).then(() => avisar("Mensagem salva."))}>
-              Salvar texto
-            </button>
-            <button className="primario" onClick={copiar} disabled={!selecionado}>
-              <Copy size={16} aria-hidden /> Copiar mensagem
-            </button>
-          </div>
-        </div>
-        <textarea rows={3} value={mensagem} onChange={(e) => setMensagem(e.target.value)} />
-        <div className="dica">
-          {selecionado ? (
-            <>
-              Prévia: <i>{preencherMensagem(mensagem, selecionado.c)}</i>
-            </>
-          ) : (
-            <>Campos: {"{nome}"}, {"{empresa}"}, {"{equipamento}"}, {"{saudacao}"}. Escolha um cliente para ver a prévia.</>
-          )}
-        </div>
-      </section>
 
       {modais}
       {perdendo && <ModalPerdido i={perdendo} aoFechar={() => setPerdendo(null)} />}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Archive, ArchiveRestore, Copy, Eye, FileDown, MessageCircle, Pencil, PhoneCall, ShoppingCart } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Eye, FileDown, MessageCircle, Pencil, PhoneCall, ShoppingCart, MessageSquareText } from "lucide-react";
 import { Janela } from "../componentes/Janela";
 import { EtiquetaProximoContato, EtiquetaSituacao, EtiquetaVip } from "../componentes/Etiquetas";
 import { useAcoesCliente } from "../componentes/AcoesCliente";
@@ -78,6 +78,9 @@ export function ListarCarteira() {
           </button>
           <button onClick={acoes.whatsapp} disabled={!selecionado}>
             <MessageCircle size={16} aria-hidden /> Abrir WhatsApp
+          </button>
+          <button onClick={acoes.mensagem} disabled={!selecionado}>
+            <MessageSquareText size={16} aria-hidden /> Copiar Mensagem
           </button>
           <button onClick={acoes.copiarWhatsapp} disabled={!selecionado}>
             <Copy size={16} aria-hidden /> Copiar WhatsApp

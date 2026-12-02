@@ -78,3 +78,13 @@ Registrar contatos, reativar inativos, oferecer suprimentos na hora certa e acom
   "O que costuma comprar" = os 2 itens mais comprados no último ano.
 - **Follow-ups**: abas Atrasados, Hoje, Próximos e Sem data marcada; "Reagendar" só muda a data.
 - **Mensagem de reativação**: texto padrão editável, com {saudacao}, {nome}, {empresa}, {equipamento}.
+- **Dashboard**: período padrão = últimos 6 meses; agrupa por mês ou semana; tinta em litros e papel em
+  metros (medida do relatório), consumíveis e peças em unidades. Cores validadas para daltonismo.
+- **Mensagens**: o modelo de Suprimentos usa o texto do PDF; os outros textos padrão foram escritos por mim e
+  são editáveis. Ordem da escolha automática: Pós-venda (7 a 14 dias após a compra, uma vez) → Suprimentos
+  (ativo com oferta vencendo) → Reativação (inativo que já comprou) / Atualizar cadastro (inativo sem compra)
+  → campanhas vigentes do público do cliente → Campanha do mês. Campo vazio (ex.: equipamento) fica visível
+  com aviso antes de copiar. Cada cópia fica registrada em "Ver quem já recebeu" e avança a versão.
+- **Agenda**: lembrete sem lembrete / na hora / 15 min / 1 h / 1 dia antes; compromisso sem hora avisa no dia
+  anterior às 08:00. O lembrete só aparece com o app aberto (também como notificação do Windows, se ela
+  permitir).

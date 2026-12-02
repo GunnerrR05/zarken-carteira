@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlarmClock, CalendarClock, CalendarDays, Clock, Eye, FileDown, MessageCircle, PackageCheck, Repeat, Send, ShoppingCart } from "lucide-react";
+import { AlarmClock, CalendarClock, CalendarDays, Clock, Eye, FileDown, MessageCircle, PackageCheck, Repeat, Send, ShoppingCart, MessageSquareText } from "lucide-react";
 import { Campo, Janela, Modal } from "../componentes/Janela";
 import { useAcoesCliente } from "../componentes/AcoesCliente";
 import { useAvisos } from "../componentes/Avisos";
@@ -84,6 +84,9 @@ export function Suprimentos() {
           </button>
           <button onClick={acoes.whatsapp} disabled={!selecionado}>
             <MessageCircle size={16} aria-hidden /> Abrir WhatsApp
+          </button>
+          <button onClick={acoes.mensagem} disabled={!selecionado}>
+            <MessageSquareText size={16} aria-hidden /> Copiar Mensagem
           </button>
           <button onClick={acoes.compra} disabled={!selecionado}>
             <ShoppingCart size={16} aria-hidden /> Comprou

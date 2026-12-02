@@ -18,9 +18,10 @@ export function preencherMensagem(texto: string, c: Cliente, extras: Record<stri
   const campos: Record<string, string> = {
     nome,
     empresa: c.empresa,
-    equipamento: c.equipamento,
     saudacao: saudacao(),
     ...extras,
   };
+  // Equipamento vazio: o campo continua visível para ela perceber antes de enviar.
+  if (c.equipamento.trim()) campos.equipamento = c.equipamento.trim();
   return t.replace(/\{(\w+)\}/g, (todo, chave: string) => (chave in campos ? campos[chave] : todo));
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Archive, ArchiveRestore, Eye, MessageCircle, Pencil, PhoneCall, ShoppingCart } from "lucide-react";
+import { Archive, ArchiveRestore, Eye, MessageCircle, Pencil, PhoneCall, ShoppingCart, MessageSquareText } from "lucide-react";
 import { Janela } from "../componentes/Janela";
 import { EtiquetaSituacao, EtiquetaVip } from "../componentes/Etiquetas";
 import { useAcoesCliente } from "../componentes/AcoesCliente";
@@ -31,6 +31,9 @@ export function BuscarCliente() {
           </button>
           <button onClick={acoes.whatsapp} disabled={!selecionado}>
             <MessageCircle size={16} aria-hidden /> Abrir WhatsApp
+          </button>
+          <button onClick={acoes.mensagem} disabled={!selecionado}>
+            <MessageSquareText size={16} aria-hidden /> Copiar Mensagem
           </button>
           <button onClick={acoes.detalhes} disabled={!selecionado}>
             <Eye size={16} aria-hidden /> Ver Detalhes

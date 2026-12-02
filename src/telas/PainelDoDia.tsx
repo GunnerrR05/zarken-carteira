@@ -1,10 +1,13 @@
 import { useMemo, useState } from "react";
-import { atualizarCliente } from "../db/db";
+import { atualizarCliente, listarCompromissos } from "../db/db";
+import { useLiveQuery } from "dexie-react-hooks";
+import { useNavigate } from "react-router-dom";
 import {
   AlarmClock,
   CalendarClock,
   Eye,
   MessageCircle,
+  MessageSquareText,
   PhoneCall,
   Snowflake,
   Star,
@@ -52,6 +55,8 @@ function motivoDoDia(i: ClienteInfo, dia: string, oferta?: InfoSuprimento): Item
 export function PainelDoDia() {
   const carteira = useCarteira();
   const suprimentos = useSuprimentos();
+  const agendaHoje = useLiveQuery(() => listarCompromissos(hoje(), hoje()));
+  const navegar = useNavigate();
   const dia = hoje();
   const [selecionadoId, setSelecionadoId] = useState<number | null>(null);
   const [alertaFechado, setAlertaFechado] = useState(false);
@@ -124,6 +129,21 @@ export function PainelDoDia() {
         </div>
       </section>
 
+      {agendaHoje && agendaHoje.filter((c) => c.status === "Agendado").length > 0 && (
+        <section className="agenda-hoje">
+          <h2 className="titulo-secao">Agenda de hoje</h2>
+          <div className="itens-agenda-hoje">
+            {agendaHoje
+              .filter((c) => c.status === "Agendado")
+              .map((c) => (
+                <button key={c.id} className="item-agenda-hoje" onClick={() => navegar("/agenda")}>
+                  <b>{c.hora || "Dia inteiro"}</b> {c.titulo}
+                </button>
+              ))}
+          </div>
+        </section>
+      )}
+
       <div className="titulo-com-acoes">
         <h2 className="titulo-secao">Contatar hoje · {itens.length}</h2>
         <div className="acoes">
@@ -132,6 +152,9 @@ export function PainelDoDia() {
           </button>
           <button onClick={acoes.whatsapp} disabled={!selecionado}>
             <MessageCircle size={16} aria-hidden /> Abrir WhatsApp
+          </button>
+          <button onClick={acoes.mensagem} disabled={!selecionado}>
+            <MessageSquareText size={16} aria-hidden /> Copiar Mensagem
           </button>
           <button onClick={acoes.detalhes} disabled={!selecionado}>
             <Eye size={16} aria-hidden /> Ver Detalhes
