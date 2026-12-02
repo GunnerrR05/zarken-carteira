@@ -106,3 +106,12 @@ Registrar contatos, reativar inativos, oferecer suprimentos na hora certa e acom
   fica arquivado só para consulta). Cadastro novo começa como Prospect (dá para escolher Cliente). Carteira:
   filtro com as 4 situações, botão Suspender / Tirar suspensão. Editar permite Suspenso. Na planilha, a coluna
   Situação aceita PROSPECT e SUSPENSO (este suspende e arquiva).
+- **Relatório de vendas, colunas**: EXPEDIDA = quantidade de unidades do item na linha; UNIT LIQUIDO = valor de
+  cada unidade; TOTAL LIQUIDO = valor total da linha (é o que soma na meta). Uma nota fiscal pode ter várias linhas.
+- **Dashboard → Produtos vendidos**: todos os tipos do relatório. "Ver por": Segmento (coluna LINHA), Modelo (tintas
+  com todas as cores juntas: 4 primeiros caracteres do SKU, ex. T46C) e Produto (pelo SKU; sem SKU ou "TODOS", pelo
+  nome do item). Colunas: Unidades (EXPEDIDA), Litros (tinta) / Metros (papel) (MED.TOT) e Valor (TOTAL LIQUIDO).
+  Filtros: período, UF, cliente, categoria, segmento e busca por produto; ordena pelo título; Exportar Excel.
+  Cartões de Tinta e Papel mostram também as unidades. O app guarda o SKU das vendas; vendas importadas antes
+  ganham o SKU quando o relatório é importado de novo.
+- **VIP**: continua SIM/NÃO, marcado à mão (as faixas VIP10/20/30/40 das tabelas da EPCENTER não entram).

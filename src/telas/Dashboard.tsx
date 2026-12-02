@@ -5,6 +5,7 @@ import { listarClientes, listarVendasPeriodo, type Venda } from "../db/db";
 import { Janela } from "../componentes/Janela";
 import { deISO, formatarData, formatarDiaMes, hoje, nomeMes, paraISO, somarDias } from "../lib/datas";
 import { exportarExcel } from "../lib/excel";
+import { ProdutosVendidos } from "../componentes/ProdutosVendidos";
 import { formatarMoeda, formatarNumero, normalizar } from "../lib/texto";
 
 /** As 4 categorias do dashboard, cada uma com sua unidade de medida. */
@@ -57,13 +58,26 @@ export function Dashboard() {
       .filter((v) => !busca || normalizar(nomeDe(v)).includes(busca));
   }, [dados, uf, cliente]);
 
+  // Para "Produtos vendidos": todos os tipos do relatório (não só as 4 categorias), com os mesmos filtros.
+  const vendasTodas = useMemo(() => {
+    const busca = normalizar(cliente);
+    return (dados?.vendas ?? [])
+      .filter((v) => !uf || v.uf === uf)
+      .filter((v) => !busca || normalizar(nomeDe(v)).includes(busca));
+  }, [dados, uf, cliente]);
+
   const ufs = useMemo(() => [...new Set((dados?.vendas ?? []).map((v) => v.uf).filter(Boolean))].sort(), [dados]);
 
   const totais = useMemo(
     () =>
       CATEGORIAS.map((c) => {
         const daCat = vendas.filter((v) => v.tipo === c.tipo);
-        return { ...c, valor: daCat.reduce((s, v) => s + v.total, 0), medida: daCat.reduce((s, v) => s + c.medida(v), 0) };
+        return {
+          ...c,
+          valor: daCat.reduce((s, v) => s + v.total, 0),
+          medida: daCat.reduce((s, v) => s + c.medida(v), 0),
+          unidades: daCat.reduce((s, v) => s + (v.quantidade || 0), 0),
+        };
       }),
     [vendas],
   );
@@ -173,6 +187,11 @@ export function Dashboard() {
                   <div className="numero">
                     {formatarNumero(t.medida, t.unidade === "L" ? 1 : 0)} {t.unidade}
                   </div>
+                  {t.unidade !== "un" && (
+                    <div className="detalhe-valor">
+                      {formatarNumero(t.unidades, 0)} {t.unidades === 1 ? "unidade" : "unidades"}
+                    </div>
+                  )}
                   <div className="detalhe-valor">{formatarMoeda(t.valor)}</div>
                 </div>
               </div>
@@ -243,6 +262,8 @@ export function Dashboard() {
               </div>
             </section>
           </div>
+          <ProdutosVendidos vendas={vendasTodas} />
+
           <p className="dica">
             Os valores vêm dos relatórios de vendas importados em Metas e Vendas (e das compras registradas à mão).
             Tinta em litros e papel em metros, pela medida do relatório; consumíveis e peças em unidades.

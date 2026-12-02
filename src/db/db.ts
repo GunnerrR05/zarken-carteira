@@ -97,6 +97,8 @@ export interface Venda {
   filial: string;
   notaFiscal: string;
   codItem: string;
+  /** Código Epson do produto (coluna SKU). Vendas importadas antes desta versão podem não ter. */
+  sku?: string;
   descricao: string;
   tipo: string; // TINTA, PAPEL, CONSUMÍVEIS, PEÇA, VINIL...
   linha: string;
@@ -384,6 +386,24 @@ export async function adicionarVenda(v: Omit<Venda, "id">): Promise<number> {
 }
 
 /** Grava as linhas novas de um relatório (as chaves digitais já foram calculadas). */
+/**
+ * Completa o SKU de vendas já gravadas que ainda não tinham (importadas antes desta versão).
+ * Recebe: impressão digital da linha → SKU.
+ */
+export async function completarSkus(skuPorChave: Map<string, string>): Promise<number> {
+  if (skuPorChave.size === 0) return 0;
+  const guardadas = await db.vendas.where("chave").anyOf([...skuPorChave.keys()]).toArray();
+  const atualizar: VendaGuardada[] = [];
+  for (const g of guardadas) {
+    const v = await decifrar<Venda>(g.x);
+    const sku = skuPorChave.get(g.chave);
+    if (v.sku || !sku) continue;
+    atualizar.push({ ...g, x: await cifrar({ ...v, sku }) });
+  }
+  if (atualizar.length) await db.vendas.bulkPut(atualizar);
+  return atualizar.length;
+}
+
 export async function gravarVendas(
   lista: { venda: Omit<Venda, "id">; chaveDigital: string }[],
   aoProgredir?: (feitas: number) => void,

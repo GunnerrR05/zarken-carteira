@@ -2,6 +2,7 @@ import {
   adicionarImportacao,
   atualizarCliente,
   chavesImportadas,
+  completarSkus,
   digitalNome,
   gravarVendas,
   listarClientes,
@@ -58,6 +59,7 @@ function montarVenda(l: Linha): Omit<Venda, "id" | "clienteId" | "importacaoId" 
     filial: texto(l["EMPRESA"]),
     notaFiscal: texto(l["NOTA FISCAL"]),
     codItem: texto(l["CÓD ITEM"]),
+    sku: texto(l["SKU"]),
     descricao: texto(l["DESCRIÇÃO"]),
     tipo: texto(l["TIPO"]).toUpperCase() || "OUTRO",
     linha: texto(l["LINHA"]),
@@ -97,10 +99,15 @@ export async function importarRelatorio(arquivo: File, aoProgredir: Progresso): 
   // 2. Separa o que já foi importado antes.
   const jaImportadas = await chavesImportadas();
   const novas: { venda: Omit<Venda, "id">; chaveDigital: string }[] = [];
+  /** Linhas repetidas: guarda o SKU para completar vendas antigas que não tinham. */
+  const skuDasRepetidas = new Map<string, string>();
   let repetidas = 0;
   for (let i = 0; i < candidatas.length; i++) {
     const chaveDigital = await digital(candidatas[i].chaveTexto);
-    if (jaImportadas.has(chaveDigital)) repetidas++;
+    if (jaImportadas.has(chaveDigital)) {
+      repetidas++;
+      if (candidatas[i].venda.sku) skuDasRepetidas.set(chaveDigital, candidatas[i].venda.sku!);
+    }
     else {
       jaImportadas.add(chaveDigital);
       novas.push({ venda: candidatas[i].venda, chaveDigital });
@@ -135,6 +142,9 @@ export async function importarRelatorio(arquivo: File, aoProgredir: Progresso): 
   const importacaoId = await adicionarImportacao(importacao);
   for (const n of novas) n.venda.importacaoId = importacaoId;
   await gravarVendas(novas, (feitas) => aoProgredir("Gravando vendas (criptografadas)", feitas, novas.length));
+  // Vendas importadas antes de o app guardar o SKU: completa com o código das linhas repetidas.
+  aoProgredir("Completando códigos dos produtos", 0, 1);
+  await completarSkus(skuDasRepetidas);
 
   // 5. Atualiza a última compra (e o registro de 90 dias) dos clientes que compraram.
   const ultimaPorCliente = new Map<number, DataISO>();

@@ -1460,3 +1460,72 @@ button.perigo-forte:hover:not(:disabled) {
   opacity: 0.5;
   cursor: default;
 }
+
+/* ---------- Produtos vendidos (Dashboard) ---------- */
+.produtos-vendidos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.barra-produtos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.ver-por-grupo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  padding: 4px;
+}
+.ver-por-grupo > span {
+  color: var(--texto-secundario);
+  font-size: 0.9em;
+  padding: 0 6px;
+}
+.ver-por-grupo button {
+  border: none;
+  background: transparent;
+  padding: 0.35em 0.9em;
+  border-radius: 7px;
+}
+.ver-por-grupo button.ativo {
+  background: var(--principal);
+  color: #fff;
+  font-weight: 600;
+}
+.com-icone {
+  position: relative;
+  display: block;
+}
+.com-icone svg {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--apagado);
+}
+.com-icone input {
+  padding-left: 30px;
+}
+.tabela-produtos {
+  max-height: 460px;
+  min-height: 120px;
+}
+.tabela td.num,
+.tabela tfoot td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tabela tfoot td {
+  position: sticky;
+  bottom: 0;
+  background: var(--superficie);
+  border-top: 2px solid var(--borda);
+  font-weight: 600;
+  padding: 9px 10px;
+}
