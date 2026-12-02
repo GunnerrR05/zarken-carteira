@@ -22,6 +22,7 @@ import { cidadeUf, useCarteira, type ClienteInfo } from "../lib/carteira";
 import { diasEntre, formatarData, hoje, nomeDiaSemana, somarDias } from "../lib/datas";
 import { DIAS_SEM_CONTATO } from "../lib/regras";
 import { arquivarCliente } from "../lib/acoes";
+import { useSuprimentos, type InfoSuprimento } from "../lib/suprimentos";
 
 interface ItemDoDia {
   i: ClienteInfo;
@@ -29,7 +30,7 @@ interface ItemDoDia {
   prioridade: number;
 }
 
-function motivoDoDia(i: ClienteInfo, dia: string): ItemDoDia | null {
+function motivoDoDia(i: ClienteInfo, dia: string, oferta?: InfoSuprimento): ItemDoDia | null {
   const c = i.c;
   const viraSemana = i.viraInativoEm && i.viraInativoEm <= dia && i.viraInativoEm >= somarDias(dia, -6);
   if (i.atrasado) return { i, motivo: "Contato atrasado", prioridade: 0 };
@@ -40,7 +41,9 @@ function motivoDoDia(i: ClienteInfo, dia: string): ItemDoDia | null {
   if (i.registro === "vencendo" && i.venceRegistro) {
     return { i, motivo: `Registro vence em ${diasEntre(dia, i.venceRegistro)} dias`, prioridade: 3 };
   }
+  if (oferta?.estado === "atrasada") return { i, motivo: "Oferta de suprimentos atrasada", prioridade: 3 };
   if (c.vip && i.situacao === "INATIVO") return { i, motivo: "VIP inativo", prioridade: 4 };
+  if (oferta?.estado === "hoje") return { i, motivo: "Oferecer suprimentos hoje", prioridade: 4 };
   if (viraSemana) return { i, motivo: "Virou inativo esta semana", prioridade: 5 };
   if (i.semContato30) return { i, motivo: `Sem contato há ${DIAS_SEM_CONTATO}+ dias`, prioridade: 6 };
   return null;
@@ -48,17 +51,19 @@ function motivoDoDia(i: ClienteInfo, dia: string): ItemDoDia | null {
 
 export function PainelDoDia() {
   const carteira = useCarteira();
+  const suprimentos = useSuprimentos();
   const dia = hoje();
   const [selecionadoId, setSelecionadoId] = useState<number | null>(null);
   const [alertaFechado, setAlertaFechado] = useState(false);
 
+  const ofertas = useMemo(() => new Map((suprimentos ?? []).map((s) => [s.i.id, s])), [suprimentos]);
   const itens = useMemo(
     () =>
       (carteira ?? [])
-        .map((i) => motivoDoDia(i, dia))
+        .map((i) => motivoDoDia(i, dia, ofertas.get(i.id)))
         .filter((x): x is ItemDoDia => x !== null)
         .sort((a, b) => a.prioridade - b.prioridade || Number(b.i.c.vip) - Number(a.i.c.vip)),
-    [carteira, dia],
+    [carteira, dia, ofertas],
   );
 
   const selecionado = itens.find((x) => x.i.id === selecionadoId)?.i;

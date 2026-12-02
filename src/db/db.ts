@@ -48,6 +48,27 @@ export interface Cliente {
   registroDecidido?: DataISO | null;
   /** Quando foi arquivado (compra depois disso faz o sistema perguntar se volta). */
   arquivadoEm?: DataISO | null;
+  /** Campanha de reativação (clientes inativos). */
+  reativacao?: Reativacao;
+  /** Ofertas de suprimentos (clientes ativos). */
+  suprimentos?: OfertaSuprimentos;
+}
+
+export type StatusReativacao = "Não iniciado" | "Em contato" | "Reativado" | "Perdido";
+
+export interface Reativacao {
+  status: StatusReativacao;
+  tentativas: number;
+  ultimaTentativa: DataISO | null;
+  motivo: string;
+  reativadoEm: DataISO | null;
+  perdidoEm: DataISO | null;
+}
+
+export interface OfertaSuprimentos {
+  ultimaOferta: DataISO | null;
+  resultado: "" | "Ofertado" | "Comprou" | "Adiado";
+  adiadoAte: DataISO | null;
 }
 
 export interface Contato {
@@ -247,6 +268,18 @@ export async function listarContatos(clienteId: number): Promise<Contato[]> {
   return abertos.sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
 }
 
+/** Último contato registrado de cada cliente. */
+export async function ultimosContatos(): Promise<Map<number, Contato>> {
+  const guardados = await db.contatos.toArray();
+  const abertos = await Promise.all(guardados.map(async (g) => ({ ...(await decifrar<Contato>(g.x)), id: g.id })));
+  const mapa = new Map<number, Contato>();
+  for (const c of abertos) {
+    const atual = mapa.get(c.clienteId);
+    if (!atual || (c.id ?? 0) > (atual.id ?? 0)) mapa.set(c.clienteId, c);
+  }
+  return mapa;
+}
+
 export async function adicionarContato(c: Omit<Contato, "id">) {
   await db.contatos.add({ clienteId: c.clienteId, x: await cifrar(c) });
 }
@@ -274,6 +307,32 @@ async function abrirVendas(guardadas: VendaGuardada[]): Promise<Venda[]> {
   return Promise.all(
     guardadas.map(async (g) => ({ ...(await decifrar<Venda>(g.x)), id: g.id, clienteId: g.clienteId })),
   );
+}
+
+/**
+ * Clientes + vendas ligadas a clientes, lendo tudo do banco primeiro
+ * (assim as telas que usam isso se atualizam sozinhas quando algo muda).
+ * `filtro` escolhe de quais clientes abrir as vendas.
+ */
+export async function carregarClientesComVendas(
+  filtro: (c: Cliente) => boolean,
+): Promise<{ clientes: Cliente[]; vendasPorCliente: Map<number, Venda[]> }> {
+  const [brutosClientes, brutasVendas] = await Promise.all([
+    db.clientes.toArray(),
+    db.vendas.where("clienteId").above(0).toArray(),
+  ]);
+  const clientes = await Promise.all(
+    brutosClientes.map(async (g) => ({ ...(await decifrar<Cliente>(g.x)), id: g.id })),
+  );
+  const escolhidos = new Set(clientes.filter(filtro).map((c) => c.id!));
+  const vendas = await abrirVendas(brutasVendas.filter((v) => v.clienteId !== null && escolhidos.has(v.clienteId)));
+  const vendasPorCliente = new Map<number, Venda[]>();
+  for (const v of vendas) {
+    const lista = vendasPorCliente.get(v.clienteId!) ?? [];
+    lista.push(v);
+    vendasPorCliente.set(v.clienteId!, lista);
+  }
+  return { clientes, vendasPorCliente };
 }
 
 export async function adicionarVenda(v: Omit<Venda, "id">): Promise<number> {

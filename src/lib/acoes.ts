@@ -5,8 +5,11 @@ import {
   obterCliente,
   type Cliente,
   type DataISO,
+  type OfertaSuprimentos,
+  type Reativacao,
 } from "../db/db";
-import { hoje, horaAgora } from "./datas";
+import { diasEntre, hoje, horaAgora } from "./datas";
+import { DIAS_PARA_INATIVO } from "./regras";
 
 export const TIPOS_CONTATO = ["WhatsApp", "Ligação", "Visita", "E-mail"];
 export const RESULTADOS_CONTATO = [
@@ -31,12 +34,80 @@ export async function registrarContato(
 /** Mudanças que uma compra causa no cliente: última compra e renovação do registro de 90 dias. */
 export function mudancasDaCompra(c: Cliente, data: DataISO): Partial<Cliente> {
   const mudancas: Partial<Cliente> = {};
-  if (!c.ultimaCompra || data > c.ultimaCompra) mudancas.ultimaCompra = data;
+  if (!c.ultimaCompra || data > c.ultimaCompra) {
+    mudancas.ultimaCompra = data;
+    // Era inativo e comprou depois de entrar na carteira dela: conta como reativado.
+    const inativoAntes = c.ultimaCompra
+      ? diasEntre(c.ultimaCompra, data) > DIAS_PARA_INATIVO
+      : c.situacaoInicial !== "ATIVO" && data >= c.dataCadastro;
+    if (inativoAntes) {
+      mudancas.reativacao = { ...reativacaoDe(c), status: "Reativado", reativadoEm: data };
+    }
+    // Comprou depois de uma oferta de suprimentos.
+    if (c.suprimentos?.ultimaOferta && data >= c.suprimentos.ultimaOferta) {
+      mudancas.suprimentos = { ...c.suprimentos, resultado: "Comprou", adiadoAte: null };
+    }
+  }
   if (!c.registroData || data > c.registroData) {
     mudancas.registroData = data;
     mudancas.registroDecidido = null;
   }
   return mudancas;
+}
+
+export function reativacaoDe(c: Cliente): Reativacao {
+  return (
+    c.reativacao ?? {
+      status: "Não iniciado",
+      tentativas: 0,
+      ultimaTentativa: null,
+      motivo: "",
+      reativadoEm: null,
+      perdidoEm: null,
+    }
+  );
+}
+
+export function ofertaDe(c: Cliente): OfertaSuprimentos {
+  return c.suprimentos ?? { ultimaOferta: null, resultado: "", adiadoAte: null };
+}
+
+/** Tentativa de reativação: conta a tentativa e marca "Em contato". */
+export async function registrarTentativa(c: Cliente) {
+  const r = reativacaoDe(c);
+  await atualizarCliente(c.id!, {
+    reativacao: {
+      ...r,
+      status: r.status === "Reativado" || r.status === "Perdido" ? r.status : "Em contato",
+      tentativas: r.tentativas + 1,
+      ultimaTentativa: hoje(),
+    },
+  });
+}
+
+export async function marcarReativacao(c: Cliente, status: "Reativado" | "Perdido" | "Não iniciado", motivo?: string) {
+  const r = reativacaoDe(c);
+  await atualizarCliente(c.id!, {
+    reativacao: {
+      ...r,
+      status,
+      motivo: motivo ?? r.motivo,
+      reativadoEm: status === "Reativado" ? hoje() : r.reativadoEm,
+      perdidoEm: status === "Perdido" ? hoje() : null,
+    },
+  });
+}
+
+export async function registrarOferta(c: Cliente) {
+  await atualizarCliente(c.id!, { suprimentos: { ultimaOferta: hoje(), resultado: "Ofertado", adiadoAte: null } });
+}
+
+export async function adiarOferta(c: Cliente, ate: DataISO) {
+  await atualizarCliente(c.id!, { suprimentos: { ...ofertaDe(c), resultado: "Adiado", adiadoAte: ate } });
+}
+
+export async function alterarCiclo(c: Cliente, dias: number | null) {
+  await atualizarCliente(c.id!, { cicloDias: dias });
 }
 
 /**

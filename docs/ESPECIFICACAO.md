@@ -65,3 +65,16 @@ Registrar contatos, reativar inativos, oferecer suprimentos na hora certa e acom
 4. Reativação, Suprimentos, Follow-ups.
 5. Dashboard, Mensagens, Agenda.
 6. Backup no Google Drive, Personalizar, Configurações, publicação no GitHub Pages.
+
+## Detalhes definidos na construção (podem ser ajustados)
+- **Tipos de contato**: WhatsApp, Ligação, Visita, E-mail. **Resultados**: Sem resposta, Retornar depois,
+  Interessado, Pediu orçamento, Comprou, Sem interesse.
+- **Sem contato há 30+ dias**: conta a partir do último contato (ou do cadastro, se nunca houve contato).
+- **Reativação**: status Não iniciado → Em contato (a cada tentativa) → Reativado ou Perdido.
+  Uma compra de cliente inativo (manual ou do relatório) marca **Reativado** sozinha.
+  "Perdido" pede o motivo da parada (opcional) e pode ser desfeito.
+- **Suprimentos**: com uma compra só, o ciclo fica em 30 dias até haver mais compras.
+  Depois de registrar uma oferta, o cliente volta para a lista 7 dias depois (aguardando resposta).
+  "O que costuma comprar" = os 2 itens mais comprados no último ano.
+- **Follow-ups**: abas Atrasados, Hoje, Próximos e Sem data marcada; "Reagendar" só muda a data.
+- **Mensagem de reativação**: texto padrão editável, com {saudacao}, {nome}, {empresa}, {equipamento}.

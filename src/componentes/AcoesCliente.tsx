@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAvisos } from "./Avisos";
-import { ModalDetalhes, ModalRegistrarCompra, ModalRegistrarContato } from "./ModaisCliente";
+import { ModalDetalhes, ModalRegistrarCompra, ModalRegistrarContato, type ExtraModal } from "./ModaisCliente";
 import type { ClienteInfo } from "../lib/carteira";
 import { arquivarCliente } from "../lib/acoes";
 import { abrirWhatsApp, copiarTexto, numeroWhatsApp } from "../lib/whatsapp";
@@ -9,7 +9,10 @@ import { abrirWhatsApp, copiarTexto, numeroWhatsApp } from "../lib/whatsapp";
 type ModalAberto = "detalhes" | "contato" | "compra" | null;
 
 /** Ações que aparecem em várias telas (carteira, painel, busca). */
-export function useAcoesCliente(selecionado: ClienteInfo | undefined) {
+export function useAcoesCliente(
+  selecionado: ClienteInfo | undefined,
+  extras?: { contato?: ExtraModal; compra?: ExtraModal },
+) {
   const { avisar, confirmar } = useAvisos();
   const navegar = useNavigate();
   const [modal, setModal] = useState<ModalAberto>(null);
@@ -71,9 +74,9 @@ export function useAcoesCliente(selecionado: ClienteInfo | undefined) {
       modal === "detalhes" ? (
         <ModalDetalhes i={selecionado} aoFechar={fechar} />
       ) : modal === "contato" ? (
-        <ModalRegistrarContato i={selecionado} aoFechar={fechar} />
+        <ModalRegistrarContato i={selecionado} aoFechar={fechar} extra={extras?.contato} />
       ) : (
-        <ModalRegistrarCompra i={selecionado} aoFechar={fechar} />
+        <ModalRegistrarCompra i={selecionado} aoFechar={fechar} extra={extras?.compra} />
       )
     ) : null;
 

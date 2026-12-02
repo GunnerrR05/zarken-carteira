@@ -88,7 +88,14 @@ function DadosCliente({ i }: { i: ClienteInfo }) {
   );
 }
 
-export function ModalRegistrarContato({ i, aoFechar }: { i: ClienteInfo; aoFechar: () => void }) {
+export interface ExtraModal {
+  /** Texto extra no título (ex.: "Tentativa de reativação"). */
+  rotulo?: string;
+  /** Executado depois de salvar. */
+  aoSalvar?: () => Promise<void>;
+}
+
+export function ModalRegistrarContato({ i, aoFechar, extra }: { i: ClienteInfo; aoFechar: () => void; extra?: ExtraModal }) {
   const { avisar } = useAvisos();
   const [tipo, setTipo] = useState(TIPOS_CONTATO[0]);
   const [resultado, setResultado] = useState(RESULTADOS_CONTATO[0]);
@@ -99,13 +106,14 @@ export function ModalRegistrarContato({ i, aoFechar }: { i: ClienteInfo; aoFecha
     if (!proximo) return avisar("O próximo contato é obrigatório.", "erro");
     if (proximo < hoje()) return avisar("O próximo contato não pode ser no passado.", "erro");
     await registrarContato(i.id, { tipo, resultado, observacao: observacao.trim(), proximoContato: proximo });
+    await extra?.aoSalvar?.();
     avisar("Contato registrado.");
     aoFechar();
   }
 
   return (
     <Modal
-      titulo={i.c.empresa}
+      titulo={extra?.rotulo ? `${extra.rotulo} · ${i.c.empresa}` : i.c.empresa}
       subtitulo={<Subtitulo i={i} />}
       aoFechar={aoFechar}
       largura={560}
@@ -218,7 +226,7 @@ export function ModalDetalhes({ i, aoFechar }: { i: ClienteInfo; aoFechar: () =>
   );
 }
 
-export function ModalRegistrarCompra({ i, aoFechar }: { i: ClienteInfo; aoFechar: () => void }) {
+export function ModalRegistrarCompra({ i, aoFechar, extra }: { i: ClienteInfo; aoFechar: () => void; extra?: ExtraModal }) {
   const { avisar } = useAvisos();
   const [data, setData] = useState(hoje());
   const [valor, setValor] = useState("");
@@ -231,6 +239,7 @@ export function ModalRegistrarCompra({ i, aoFechar }: { i: ClienteInfo; aoFechar
     if (data > hoje()) return avisar("A data da compra não pode ser no futuro.", "erro");
     if (total === null || total <= 0) return avisar("Informe o valor da compra.", "erro");
     await registrarCompraManual(i.c, { data, total, tipo, descricao: descricao.trim() });
+    await extra?.aoSalvar?.();
     avisar("Compra registrada. O cliente está ativo de novo.");
     aoFechar();
   }
