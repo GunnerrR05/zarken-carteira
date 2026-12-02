@@ -77,7 +77,7 @@ export function MetasVendas() {
   const porDia = restantes > 0 ? falta / restantes : 0;
   const pct = valorMeta ? Math.round((vendido / valorMeta) * 100) : 0;
   const situacao = situacaoDaMeta(ciclo, valorMeta, vendido);
-  const totalDecisoes = decisoes ? decisoes.nomes + decisoes.arquivados + decisoes.manuais : 0;
+  const totalDecisoes = decisoes ? decisoes.nomes + decisoes.arquivados : 0;
 
   async function salvar() {
     const v = lerValor(metaTexto);
@@ -324,10 +324,6 @@ export function MetasVendas() {
               ` · ${decisoes!.arquivados} ${
                 decisoes!.arquivados === 1 ? "arquivado que comprou" : "arquivados que compraram"
               }`}
-            {decisoes!.manuais > 0 &&
-              ` · ${decisoes!.manuais} ${
-                decisoes!.manuais === 1 ? "compra à mão que apareceu" : "compras à mão que apareceram"
-              } no relatório`}
           </span>
           <button className="primario" onClick={() => setModal("decisoes")}>
             Conferir agora
@@ -522,6 +518,22 @@ export function MetasVendas() {
             <div>
               <b>{resultado.clientesAtualizados}</b> clientes da carteira com compra nova
             </div>
+            {resultado.manuaisSubstituidas.length > 0 && (
+              <div>
+                <b>{resultado.manuaisSubstituidas.length}</b>{" "}
+                {resultado.manuaisSubstituidas.length === 1
+                  ? "compra registrada à mão foi trocada pela do relatório"
+                  : "compras registradas à mão foram trocadas pelas do relatório"}{" "}
+                (não somam duas vezes):
+                <ul className="lista-nomes">
+                  {resultado.manuaisSubstituidas.map((m, k) => (
+                    <li key={k}>
+                      {m.cliente} · {formatarData(m.data)} · {formatarMoeda(m.total)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {resultado.pendenciasNovas > 0 && (
               <div>
                 <b>{resultado.pendenciasNovas}</b> nomes do relatório não estão na carteira

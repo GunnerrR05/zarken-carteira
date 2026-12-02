@@ -2,17 +2,11 @@ import {
   adicionarCliente,
   atribuirVendasDoNome,
   atualizarCliente,
-  excluirVenda,
-  lerConfig,
-  listarVendasCliente,
-  listarVendasManuais,
   obterCliente,
   removerPendencia,
-  salvarConfig,
   vincularNome,
   type Cliente,
   type Pendencia,
-  type Venda,
 } from "../db/db";
 import { mudancasDaCompra } from "./acoes";
 import { hoje } from "./datas";
@@ -81,34 +75,4 @@ export async function reativarArquivado(id: number) {
 export async function manterArquivado(c: Cliente) {
   // Só pergunta de novo se houver compra depois desta.
   await atualizarCliente(c.id!, { arquivadoEm: c.ultimaCompra ?? hoje() });
-}
-
-/* ---------- Compra registrada à mão que apareceu no relatório ---------- */
-
-export interface ManualRepetida {
-  manual: Venda;
-  doRelatorio: Venda[];
-}
-
-export async function manuaisQueApareceram(): Promise<ManualRepetida[]> {
-  const mantidas = new Set(await lerConfig<number[]>("manuaisMantidas", []));
-  const manuais = (await listarVendasManuais()).filter((m) => m.clienteId !== null && !mantidas.has(m.id!));
-  const porCliente = new Map<number, Venda[]>();
-  const resultado: ManualRepetida[] = [];
-  for (const m of manuais) {
-    const id = m.clienteId!;
-    if (!porCliente.has(id)) porCliente.set(id, await listarVendasCliente(id));
-    const doRelatorio = porCliente.get(id)!.filter((v) => !v.manual && v.data >= m.data);
-    if (doRelatorio.length) resultado.push({ manual: m, doRelatorio });
-  }
-  return resultado;
-}
-
-export async function substituirManual(m: Venda) {
-  await excluirVenda(m.id!);
-}
-
-export async function manterManual(m: Venda) {
-  const mantidas = await lerConfig<number[]>("manuaisMantidas", []);
-  await salvarConfig("manuaisMantidas", [...mantidas, m.id!]);
 }

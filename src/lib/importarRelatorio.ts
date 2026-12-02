@@ -5,7 +5,9 @@ import {
   completarSkus,
   digitalNome,
   gravarVendas,
+  excluirVenda,
   listarClientes,
+  listarVendasManuais,
   mapaVinculos,
   somarPendencias,
   type Cliente,
@@ -34,6 +36,8 @@ export interface ResultadoRelatorio {
   clientesAtualizados: number;
   pendenciasNovas: number;
   linhasSemData: number;
+  /** Compras registradas à mão (dentro do período do relatório) que saíram da meta: o relatório já traz. */
+  manuaisSubstituidas: { cliente: string; data: string; total: number }[];
 }
 
 type Progresso = (etapa: string, feito: number, total: number) => void;
@@ -146,6 +150,17 @@ export async function importarRelatorio(arquivo: File, aoProgredir: Progresso): 
   aoProgredir("Completando códigos dos produtos", 0, 1);
   await completarSkus(skuDasRepetidas);
 
+  // 4b. O relatório é sempre o certo: compra registrada à mão com data dentro do período dele
+  //     sai da meta (ele já traz essa venda), para não somar duas vezes.
+  const manuaisSubstituidas: ResultadoRelatorio["manuaisSubstituidas"] = [];
+  if (importacao.periodoInicio && importacao.periodoFim) {
+    for (const m of await listarVendasManuais()) {
+      if (m.data < importacao.periodoInicio || m.data > importacao.periodoFim) continue;
+      await excluirVenda(m.id!);
+      manuaisSubstituidas.push({ cliente: m.nomeRelatorio, data: m.data, total: m.total });
+    }
+  }
+
   // 5. Atualiza a última compra (e o registro de 90 dias) dos clientes que compraram.
   const ultimaPorCliente = new Map<number, DataISO>();
   for (const { venda } of novas) {
@@ -195,5 +210,6 @@ export async function importarRelatorio(arquivo: File, aoProgredir: Progresso): 
     clientesAtualizados,
     pendenciasNovas: pendencias.size,
     linhasSemData,
+    manuaisSubstituidas,
   };
 }

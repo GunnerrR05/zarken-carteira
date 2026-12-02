@@ -8,29 +8,24 @@ import {
   adicionarPendenciaNaCarteira,
   arquivadosQueCompraram,
   manterArquivado,
-  manterManual,
-  manuaisQueApareceram,
   reativarArquivado,
-  substituirManual,
   vincularPendencia,
 } from "../lib/decisoes";
 import { formatarData } from "../lib/datas";
 import { formatarMoeda, normalizar } from "../lib/texto";
 
-type Aba = "nomes" | "arquivados" | "manuais";
+type Aba = "nomes" | "arquivados";
 
 /** Contagem das decisões em aberto (para avisos nas telas). */
 export function useDecisoesPendentes() {
   return useLiveQuery(async () => {
-    const [pendencias, clientes, manuais] = await Promise.all([
+    const [pendencias, clientes] = await Promise.all([
       listarPendencias(),
       listarClientes(),
-      manuaisQueApareceram(),
     ]);
     return {
       nomes: pendencias.length,
       arquivados: arquivadosQueCompraram(clientes).length,
-      manuais: manuais.length,
     };
   });
 }
@@ -59,13 +54,9 @@ export function ModalDecisoes({ aoFechar, abaInicial }: { aoFechar: () => void; 
         <button className={aba === "arquivados" ? "ativa" : ""} onClick={() => setAba("arquivados")}>
           Arquivados que compraram <span className="contador">{contagem?.arquivados ?? "…"}</span>
         </button>
-        <button className={aba === "manuais" ? "ativa" : ""} onClick={() => setAba("manuais")}>
-          Compras à mão no relatório <span className="contador">{contagem?.manuais ?? "…"}</span>
-        </button>
       </div>
       {aba === "nomes" && <AbaNomes />}
       {aba === "arquivados" && <AbaArquivados />}
-      {aba === "manuais" && <AbaManuais />}
     </Modal>
   );
 }
@@ -224,51 +215,6 @@ function AbaArquivados() {
                 Voltar para a carteira
               </button>
               <button onClick={() => manterArquivado(c)}>Manter arquivado</button>
-            </div>
-          </div>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function AbaManuais() {
-  const { avisar } = useAvisos();
-  const lista = useLiveQuery(manuaisQueApareceram);
-  const clientes = useLiveQuery(listarClientes);
-  if (!lista || !clientes) return <p className="dica">Carregando…</p>;
-  if (lista.length === 0) return <p className="vazio">Nenhuma compra registrada à mão apareceu no relatório.</p>;
-  const nome = (id: number | null) => clientes.find((c) => c.id === id)?.empresa ?? "—";
-  return (
-    <>
-      <p className="dica">
-        Estas compras foram registradas à mão e o relatório trouxe compras do mesmo cliente na mesma data ou depois.
-        Para não contar duas vezes na meta, troque pela do relatório.
-      </p>
-      <div className="lista-alerta">
-        {lista.map(({ manual, doRelatorio }) => (
-          <div key={manual.id} className="linha-decisao">
-            <div>
-              <b>{nome(manual.clienteId)}</b>
-              <div className="dica">
-                À mão: {formatarData(manual.data)} · {manual.tipo} · {formatarMoeda(manual.total)}
-                <br />
-                No relatório: {doRelatorio.length} {doRelatorio.length === 1 ? "linha" : "linhas"} a partir de{" "}
-                {formatarData(doRelatorio[doRelatorio.length - 1].data)} ·{" "}
-                {formatarMoeda(doRelatorio.reduce((s, v) => s + v.total, 0))}
-              </div>
-            </div>
-            <div className="acoes">
-              <button
-                className="primario"
-                onClick={async () => {
-                  await substituirManual(manual);
-                  avisar("Compra à mão trocada pela do relatório.");
-                }}
-              >
-                Usar a do relatório
-              </button>
-              <button onClick={() => manterManual(manual)}>Manter as duas</button>
             </div>
           </div>
         ))}

@@ -281,8 +281,8 @@ export function ModalRegistrarCompra({ i, aoFechar, extra }: { i: ClienteInfo; a
         </Campo>
       </div>
       <p className="dica">
-        A compra conta na meta de forma provisória. Quando o relatório de vendas trouxer essa compra, o sistema
-        pergunta se pode trocar pela do relatório.
+        A compra conta na meta de forma provisória. Quando você importar o relatório de vendas que cobre essa data,
+        ela sai da meta sozinha e passa a valer a do relatório (para não somar duas vezes).
       </p>
     </Modal>
   );

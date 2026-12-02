@@ -121,3 +121,7 @@ Registrar contatos, reativar inativos, oferecer suprimentos na hora certa e acom
   importados e histórico de metas.
 - **Excluir relatório** (Metas e Vendas): tira as vendas do relatório, recalcula a última compra dos clientes e
   refaz os "nomes sem cliente" daquele relatório; o registro de 90 dias renovado não volta atrás.
+- **Compra registrada à mão × relatório**: a compra à mão conta na meta de forma provisória. Ao importar um
+  relatório, toda compra à mão com data dentro do período do relatório sai da meta sozinha (o relatório já traz a
+  venda), e o resumo da importação lista quais foram trocadas. Compras à mão fora do período continuam contando.
+  (Substitui a antiga aba "Compras à mão no relatório".)
