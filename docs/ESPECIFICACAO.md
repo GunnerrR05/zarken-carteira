@@ -93,3 +93,8 @@ Registrar contatos, reativar inativos, oferecer suprimentos na hora certa e acom
   Excel (inclusive linhas novas) e importar de novo. A importação também aceita planilhas exportadas antes
   dessa mudança. Só mudam os campos que vêm preenchidos; célula vazia não apaga. Cliente novo (planilha ou
   cadastro à mão) começa o registro de 90 dias no dia da entrada.
+- **Atualizar Planilha** (menu, abaixo de Importar Planilha): para listas de clientes da gerente, no formato da
+  carteira inicial. Só acrescenta clientes novos; quem já existe (mesmo CNPJ/CPF, ou mesmo nome sem documento)
+  é pulado sem mudar nada; arquivados também são pulados e aparecem como "estava arquivado"; linhas repetidas
+  no arquivo entram uma vez só. Resumo com os adicionados e os pulados. Novos começam o registro no dia.
+- **Carteira**: clicar no título da coluna ordena (crescente → decrescente → ordem padrão por urgência).

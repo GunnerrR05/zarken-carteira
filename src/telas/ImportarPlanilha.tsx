@@ -33,7 +33,8 @@ export function ImportarPlanilha() {
         registrado no app (contatos, histórico, compras) não é apagado.
       </p>
       <p className="dica">
-        O relatório de vendas é importado na tela <b>Metas e Vendas</b>.
+        O relatório de vendas é importado na tela <b>Metas e Vendas</b>. Para só acrescentar clientes novos (sem mudar
+        os que já existem), use <b>Atualizar Planilha</b>.
       </p>
 
       <label className="botao-arquivo">

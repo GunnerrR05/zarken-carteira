@@ -5,6 +5,7 @@ import {
   CalendarDays,
   CloudUpload,
   Droplets,
+  FilePlus2,
   FileSpreadsheet,
   MonitorDown,
   Lock,
@@ -58,6 +59,7 @@ const SECOES: { titulo: string; itens: Item[] }[] = [
     titulo: "Ferramentas",
     itens: [
       { nome: "Importar Planilha", rota: "/importar", icone: FileSpreadsheet },
+      { nome: "Atualizar Planilha", rota: "/atualizar", icone: FilePlus2 },
       { nome: "Backup", rota: "/backup", icone: CloudUpload },
       { nome: "Personalizar", rota: "/personalizar", icone: Palette },
       { nome: "Configurações", rota: "/configuracoes", icone: Settings },

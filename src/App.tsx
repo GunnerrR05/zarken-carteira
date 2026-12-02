@@ -8,6 +8,7 @@ import { Acesso } from "./telas/Acesso";
 import { Lateral } from "./componentes/Lateral";
 import { Lembretes } from "./componentes/Lembretes";
 import { ImportarPlanilha } from "./telas/ImportarPlanilha";
+import { AtualizarPlanilha } from "./telas/AtualizarPlanilha";
 import { ListarCarteira } from "./telas/ListarCarteira";
 import { CadastrarCliente } from "./telas/CadastrarCliente";
 import { BuscarCliente } from "./telas/BuscarCliente";
@@ -126,6 +127,7 @@ export function App() {
                   <Route path="/buscar" element={<BuscarCliente />} />
                   <Route path="/carteira" element={<ListarCarteira />} />
                   <Route path="/importar" element={<ImportarPlanilha />} />
+                  <Route path="/atualizar" element={<AtualizarPlanilha />} />
                   <Route path="/metas" element={<MetasVendas />} />
                   <Route path="/reativacao" element={<Reativacao />} />
                   <Route path="/suprimentos" element={<Suprimentos />} />

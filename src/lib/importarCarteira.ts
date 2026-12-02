@@ -47,6 +47,14 @@ export interface ResultadoCarteira {
   novos: number;
   atualizados: number;
   ignorados: number;
+  /** Só no "Atualizar Planilha": quem entrou e quem foi pulado (e por quê). */
+  adicionados: string[];
+  pulados: { empresa: string; motivo: "já estava na carteira" | "estava arquivado" | "repetido no arquivo" }[];
+}
+
+export interface OpcoesImportacao {
+  /** Atualizar Planilha: só acrescenta clientes novos; quem já existe não muda nada. */
+  somenteNovos?: boolean;
 }
 
 const VAZIOS = new Set(["", "—", "-", "#N/A"]);
@@ -114,7 +122,7 @@ export function exportarCarteira(clientes: { c: Cliente; situacao: string }[], n
   );
 }
 
-export async function importarCarteira(arquivo: File): Promise<ResultadoCarteira> {
+export async function importarCarteira(arquivo: File, opcoes: OpcoesImportacao = {}): Promise<ResultadoCarteira> {
   const livro = await lerPlanilha(arquivo);
   // Usa a aba que tiver a coluna Empresa (de preferência "CLIENTES").
   const abas = [
@@ -155,7 +163,9 @@ export async function importarCarteira(arquivo: File): Promise<ResultadoCarteira
   const porDocumento = new Map(existentes.filter((c) => c.cnpjCpf).map((c) => [somenteDigitos(c.cnpjCpf), c]));
   const porNome = new Map(existentes.map((c) => [normalizar(c.empresa), c]));
 
-  const resultado: ResultadoCarteira = { novos: 0, atualizados: 0, ignorados: 0 };
+  const resultado: ResultadoCarteira = { novos: 0, atualizados: 0, ignorados: 0, adicionados: [], pulados: [] };
+  /** Clientes criados nesta importação (para reconhecer linha repetida no próprio arquivo). */
+  const criadosAgora = new Set<Cliente>();
   const dia = hoje();
   /** Clientes que vão ser gravados (novos sem id; existentes com id). */
   const gravar = new Set<Cliente>();
@@ -219,6 +229,18 @@ export async function importarCarteira(arquivo: File): Promise<ResultadoCarteira
     const arquivar = simNao(lerTexto(l, "arquivado"));
 
     const existente = (doc && porDocumento.get(doc)) || porNome.get(normalizar(empresa));
+    if (existente && opcoes.somenteNovos) {
+      // Atualizar Planilha: quem já existe é pulado e não muda nada.
+      resultado.pulados.push({
+        empresa,
+        motivo: criadosAgora.has(existente)
+          ? "repetido no arquivo"
+          : existente.arquivado
+            ? "estava arquivado"
+            : "já estava na carteira",
+      });
+      continue;
+    }
     if (existente) {
       Object.assign(existente, dados);
       // O registro só anda para frente.
@@ -265,6 +287,8 @@ export async function importarCarteira(arquivo: File): Promise<ResultadoCarteira
       if (doc) porDocumento.set(doc, novo);
       porNome.set(normalizar(empresa), novo);
       gravar.add(novo);
+      criadosAgora.add(novo);
+      resultado.adicionados.push(empresa);
       resultado.novos++;
     }
   }
