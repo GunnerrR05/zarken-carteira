@@ -1,8 +1,9 @@
 import { gravarClientes, listarClientes, type Cliente } from "../db/db";
-import { hoje, lerDataDigitada } from "./datas";
-import { dataExcel, lerPlanilha, linhasDaAba, texto, type Linha } from "./excel";
+import { hoje, lerDataDigitada, somarDias } from "./datas";
+import { dataExcel, exportarExcel, lerPlanilha, linhasDaAba, texto, type Linha } from "./excel";
 import { mudancasDaCompra } from "./acoes";
 import { normalizar, somenteDigitos } from "./texto";
+import { VALIDADE_REGISTRO } from "./regras";
 
 /**
  * Importa a planilha da carteira. Aceita os dois formatos:
@@ -73,6 +74,44 @@ function data(v: unknown): string | null {
 function separarCidadeUf(v: string): { cidade: string; uf: string } {
   const m = v.match(/^(.*)\/\s*([A-Za-z]{2})\s*$/);
   return m ? { cidade: m[1].trim(), uf: m[2].toUpperCase() } : { cidade: v.trim(), uf: "" };
+}
+
+/**
+ * Exporta no formato exato da planilha inicial (carteira_inicial_GO_DF.xlsx, aba CLIENTES,
+ * mesmas colunas e na mesma ordem), para ela editar no Excel e importar de volta.
+ */
+export function exportarCarteira(clientes: { c: Cliente; situacao: string }[], nomeArquivo = "carteira.xlsx") {
+  const comoData = (iso: string | null | undefined) => {
+    if (!iso) return "";
+    const [a, m, d] = iso.split("-").map(Number);
+    return new Date(a, m - 1, d);
+  };
+  exportarExcel(
+    nomeArquivo,
+    "CLIENTES",
+    clientes.map(({ c, situacao }) => ({
+      Empresa: c.empresa,
+      "Razão social": c.razaoSocial,
+      "CNPJ/CPF": c.cnpjCpf,
+      "Nome da pessoa": c.contatoNome,
+      // Só dígitos, como na planilha inicial.
+      "Telefone principal (WhatsApp)": c.telefone,
+      "Telefone 2": c.telefone2,
+      Tipo: c.tipoDocumento,
+      "Matriz/Filial": c.matrizFilial || (c.tipoDocumento === "CPF" ? "—" : ""),
+      Grupo: c.grupo,
+      Cidade: c.cidade,
+      UF: c.uf,
+      VIP: c.vip ? "SIM" : "NÃO",
+      Equipamento: c.equipamento,
+      Segmento: c.segmento === "OUTROS" && c.segmentoOutro ? c.segmentoOutro : c.segmento,
+      Situação: situacao,
+      "Últ. registro CRM": comoData(c.registroData),
+      "Vence CRM em": comoData(c.registroData ? somarDias(c.registroData, VALIDADE_REGISTRO) : null),
+      "Interesse em equipamento": c.interesseEquipamento ? "SIM" : "NÃO",
+      Observações: c.observacoes,
+    })),
+  );
 }
 
 export async function importarCarteira(arquivo: File): Promise<ResultadoCarteira> {

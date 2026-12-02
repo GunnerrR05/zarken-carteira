@@ -88,7 +88,8 @@ Registrar contatos, reativar inativos, oferecer suprimentos na hora certa e acom
 - **Agenda**: lembrete sem lembrete / na hora / 15 min / 1 h / 1 dia antes; compromisso sem hora avisa no dia
   anterior às 08:00. O lembrete só aparece com o app aberto (também como notificação do Windows, se ela
   permitir).
-- **Importar planilha da carteira**: aceita a planilha inicial e a planilha do *Exportar Excel* da Carteira
-  (exportar → editar no Excel → importar de volta, inclusive com linhas novas). Só mudam os campos que vêm
-  preenchidos; célula vazia não apaga. Cliente novo vindo da planilha (ou cadastrado à mão) começa o registro
-  de 90 dias no dia da entrada. "Última Compra" mais nova que a do sistema conta como compra.
+- **Planilha da carteira = formato da carteira_inicial_GO_DF.xlsx**: o *Exportar Excel* da Carteira gera
+  exatamente esse formato (aba CLIENTES, mesmas 19 colunas, mesma ordem, datas como datas), para editar no
+  Excel (inclusive linhas novas) e importar de novo. A importação também aceita planilhas exportadas antes
+  dessa mudança. Só mudam os campos que vêm preenchidos; célula vazia não apaga. Cliente novo (planilha ou
+  cadastro à mão) começa o registro de 90 dias no dia da entrada.

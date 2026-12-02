@@ -12,7 +12,7 @@ import {
   type ClienteInfo,
 } from "../lib/carteira";
 import { formatarData } from "../lib/datas";
-import { exportarExcel } from "../lib/excel";
+import { exportarCarteira } from "../lib/importarCarteira";
 import { formatarTelefone, normalizar } from "../lib/texto";
 
 const FILTROS_VAZIOS = { busca: "", uf: "", situacao: "", equipamento: "", vip: "" };
@@ -44,38 +44,8 @@ export function ListarCarteira() {
   const vip = total.filter((i) => i.c.vip).length;
 
   function exportar() {
-    exportarExcel(
-      "carteira.xlsx",
-      "Carteira",
-      // Mesmos nomes de coluna que a importação entende: dá para editar no Excel e importar de volta.
-      lista.map((i) => {
-        const vazio = (d: string | null | undefined) => (d ? formatarData(d) : "");
-        return {
-          "Próximo Contato": vazio(i.c.proximoContato),
-          Empresa: i.c.empresa,
-          "Nome da pessoa": i.c.contatoNome,
-          "Razão social": i.c.razaoSocial,
-          "CNPJ/CPF": i.c.cnpjCpf,
-          Cidade: i.c.cidade,
-          UF: i.c.uf,
-          Situação: i.situacao,
-          VIP: i.c.vip ? "SIM" : "NÃO",
-          Equipamento: i.c.equipamento,
-          Segmento: i.c.segmento === "OUTROS" && i.c.segmentoOutro ? i.c.segmentoOutro : i.c.segmento,
-          // A compra do próprio cliente (a do grupo aparece na tela, mas não vai para a planilha).
-          "Última Compra": vazio(i.c.ultimaCompra),
-          "Telefone principal (WhatsApp)": i.c.telefone ? formatarTelefone(i.c.telefone) : "",
-          "Telefone 2": i.c.telefone2 ? formatarTelefone(i.c.telefone2) : "",
-          Grupo: i.c.grupo,
-          Tipo: i.c.tipoDocumento,
-          "Matriz/Filial": i.c.matrizFilial,
-          "Interesse em equipamento": i.c.interesseEquipamento ? "SIM" : "NÃO",
-          "Últ. registro CRM": vazio(i.c.registroData),
-          Observações: i.c.observacoes,
-          Arquivado: i.c.arquivado ? "SIM" : "NÃO",
-        };
-      }),
-    );
+    // Mesmo formato da planilha inicial: dá para editar no Excel e importar de volta.
+    exportarCarteira(lista.map((i) => ({ c: i.c, situacao: i.situacao })));
   }
 
   return (

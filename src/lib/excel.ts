@@ -47,9 +47,11 @@ export function numero(valor: unknown): number {
 /** Gera e baixa um .xlsx a partir de linhas simples. */
 export function exportarExcel(nomeArquivo: string, nomeAba: string, linhas: Record<string, unknown>[]) {
   const livro = XLSX.utils.book_new();
-  const aba = XLSX.utils.json_to_sheet(linhas);
+  // Datas (Date) viram datas de verdade no Excel, mostradas como dd/mm/aaaa.
+  const aba = XLSX.utils.json_to_sheet(linhas, { dateNF: "dd/mm/yyyy" });
+  const tamanho = (v: unknown) => (v instanceof Date ? 10 : String(v ?? "").length);
   const larguras = Object.keys(linhas[0] ?? {}).map((k) => ({
-    wch: Math.min(50, Math.max(k.length, ...linhas.map((l) => String(l[k] ?? "").length)) + 2),
+    wch: Math.min(50, Math.max(k.length, ...linhas.map((l) => tamanho(l[k]))) + 2),
   }));
   aba["!cols"] = larguras;
   XLSX.utils.book_append_sheet(livro, aba, nomeAba.slice(0, 31));
