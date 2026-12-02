@@ -1,4 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
+import { cifrar, decifrar, digital, type Cifra } from "../lib/cofre";
+import { normalizar } from "../lib/texto";
 
 /** Datas são guardadas como texto "AAAA-MM-DD". */
 export type DataISO = string;
@@ -6,6 +8,10 @@ export type DataISO = string;
 export const SEGMENTOS = ["COMUNICAÇÃO VISUAL", "SUBLIMAÇÃO", "DTG", "DTF", "UV", "OUTROS"] as const;
 
 export const CATEGORIAS_DASHBOARD = ["TINTA", "PAPEL", "CONSUMÍVEIS", "PEÇA"] as const;
+
+/* =====================================================================
+ * Tipos usados pelo app (dados já abertos, na memória).
+ * ===================================================================== */
 
 export interface Cliente {
   id?: number;
@@ -41,8 +47,6 @@ export interface Cliente {
   /** Vencimento de registro que a Anna já respondeu ("manter na carteira"). */
   registroDecidido?: DataISO | null;
 }
-
-export type TipoContato = "WhatsApp" | "Ligação" | "Visita" | "E-mail";
 
 export interface Contato {
   id?: number;
@@ -88,12 +92,6 @@ export interface Importacao {
   valorNovo: number;
 }
 
-/** Nome do relatório → cliente da carteira (a Anna vincula uma vez). */
-export interface Vinculo {
-  nomeRelatorio: string; // normalizado
-  clienteId: number;
-}
-
 export interface Meta {
   ciclo: string; // "2026-12" = 24/11/2026 a 23/12/2026
   valor: number;
@@ -104,23 +102,58 @@ export interface Configuracao {
   valor: unknown;
 }
 
+/* =====================================================================
+ * Como fica gravado no computador: tudo dentro de "x" é criptografado.
+ * Fora de "x" ficam só números internos e impressões digitais (HMAC).
+ * ===================================================================== */
+
+interface ClienteGuardado {
+  id?: number;
+  x: Cifra;
+}
+interface ContatoGuardado {
+  id?: number;
+  clienteId: number;
+  x: Cifra;
+}
+interface VendaGuardada {
+  id?: number;
+  chave: string; // impressão digital da linha do relatório
+  clienteId: number | null;
+  importacaoId: number | null;
+  manual: 0 | 1;
+  x: Cifra;
+}
+interface ImportacaoGuardada {
+  id?: number;
+  x: Cifra;
+}
+interface VinculoGuardado {
+  nome: string; // impressão digital do nome do relatório
+  clienteId: number;
+}
+interface MetaGuardada {
+  ciclo: string;
+  x: Cifra;
+}
+
 class BancoCarteira extends Dexie {
-  clientes!: EntityTable<Cliente, "id">;
-  contatos!: EntityTable<Contato, "id">;
-  vendas!: EntityTable<Venda, "id">;
-  importacoes!: EntityTable<Importacao, "id">;
-  vinculos!: EntityTable<Vinculo, "nomeRelatorio">;
-  metas!: EntityTable<Meta, "ciclo">;
+  clientes!: EntityTable<ClienteGuardado, "id">;
+  contatos!: EntityTable<ContatoGuardado, "id">;
+  vendas!: EntityTable<VendaGuardada, "id">;
+  importacoes!: EntityTable<ImportacaoGuardada, "id">;
+  vinculos!: EntityTable<VinculoGuardado, "nome">;
+  metas!: EntityTable<MetaGuardada, "ciclo">;
   configuracoes!: EntityTable<Configuracao, "chave">;
 
   constructor() {
-    super("zarken-carteira");
+    super("zarken-carteira-cofre");
     this.version(1).stores({
-      clientes: "++id, empresa, cnpjCpf, telefone, grupo, uf, arquivado, proximoContato",
-      contatos: "++id, clienteId, data",
-      vendas: "++id, &chave, clienteId, nomeRelatorio, data, importacaoId, manual",
-      importacoes: "++id, importadoEm",
-      vinculos: "nomeRelatorio, clienteId",
+      clientes: "++id",
+      contatos: "++id, clienteId",
+      vendas: "++id, &chave, clienteId, importacaoId, manual",
+      importacoes: "++id",
+      vinculos: "nome, clienteId",
       metas: "ciclo",
       configuracoes: "chave",
     });
@@ -128,6 +161,11 @@ class BancoCarteira extends Dexie {
 }
 
 export const db = new BancoCarteira();
+
+// Banco antigo (sem criptografia, só de testes): é apagado.
+Dexie.delete("zarken-carteira").catch(() => {});
+
+/* ---------- Configurações (não são dados de clientes; ficam abertas) ---------- */
 
 export async function lerConfig<T>(chave: string, padrao: T): Promise<T> {
   const item = await db.configuracoes.get(chave);
@@ -145,4 +183,80 @@ export async function pedirArmazenamentoPermanente() {
   } catch {
     /* sem suporte: o backup cobre */
   }
+}
+
+/* ---------- Clientes ---------- */
+
+export async function listarClientes(): Promise<Cliente[]> {
+  const guardados = await db.clientes.toArray();
+  return Promise.all(guardados.map(async (g) => ({ ...(await decifrar<Cliente>(g.x)), id: g.id })));
+}
+
+export async function obterCliente(id: number): Promise<Cliente | undefined> {
+  const g = await db.clientes.get(id);
+  return g ? { ...(await decifrar<Cliente>(g.x)), id: g.id } : undefined;
+}
+
+export async function adicionarCliente(c: Omit<Cliente, "id">): Promise<number> {
+  return (await db.clientes.add({ x: await cifrar(c) })) as number;
+}
+
+export async function atualizarCliente(id: number, mudancas: Partial<Cliente>) {
+  const atual = await obterCliente(id);
+  if (!atual) return;
+  const { id: _ignorar, ...resto } = { ...atual, ...mudancas };
+  void _ignorar;
+  await db.clientes.put({ id, x: await cifrar(resto) });
+}
+
+/** Grava vários clientes de uma vez (criptografa antes de abrir a transação). */
+export async function gravarClientes(lista: Cliente[]) {
+  const guardados = await Promise.all(
+    lista.map(async ({ id, ...resto }) => ({ ...(id ? { id } : {}), x: await cifrar(resto) })),
+  );
+  await db.clientes.bulkPut(guardados);
+}
+
+/* ---------- Contatos ---------- */
+
+export async function listarContatos(clienteId: number): Promise<Contato[]> {
+  const guardados = await db.contatos.where("clienteId").equals(clienteId).toArray();
+  const abertos = await Promise.all(guardados.map(async (g) => ({ ...(await decifrar<Contato>(g.x)), id: g.id })));
+  return abertos.sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
+}
+
+export async function adicionarContato(c: Omit<Contato, "id">) {
+  await db.contatos.add({ clienteId: c.clienteId, x: await cifrar(c) });
+}
+
+/* ---------- Vendas ---------- */
+
+export async function listarVendasCliente(clienteId: number): Promise<Venda[]> {
+  const guardadas = await db.vendas.where("clienteId").equals(clienteId).toArray();
+  const abertas = await Promise.all(guardadas.map(async (g) => ({ ...(await decifrar<Venda>(g.x)), id: g.id })));
+  return abertas.sort((a, b) => b.data.localeCompare(a.data));
+}
+
+export async function adicionarVenda(v: Omit<Venda, "id">): Promise<number> {
+  return (await db.vendas.add({
+    chave: await digital(v.chave),
+    clienteId: v.clienteId,
+    importacaoId: v.importacaoId,
+    manual: v.manual,
+    x: await cifrar(v),
+  })) as number;
+}
+
+/* ---------- Vínculos (nome do relatório → cliente) ---------- */
+
+export async function digitalNome(nomeRelatorio: string): Promise<string> {
+  return digital(`nome:${normalizar(nomeRelatorio)}`);
+}
+
+export async function vincularNome(nomeRelatorio: string, clienteId: number) {
+  await db.vinculos.put({ nome: await digitalNome(nomeRelatorio), clienteId });
+}
+
+export async function clienteDoNome(nomeRelatorio: string): Promise<number | undefined> {
+  return (await db.vinculos.get(await digitalNome(nomeRelatorio)))?.clienteId;
 }

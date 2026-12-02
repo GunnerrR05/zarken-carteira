@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { db, SEGMENTOS, type Cliente } from "../db/db";
+import { adicionarCliente, atualizarCliente, listarClientes, obterCliente, SEGMENTOS, type Cliente } from "../db/db";
 import { Campo, Grupo, Janela } from "../componentes/Janela";
 import { useAvisos } from "../componentes/Avisos";
 import { hoje } from "../lib/datas";
@@ -73,7 +73,7 @@ export function CadastrarCliente() {
 
   useEffect(() => {
     if (!editando) return;
-    db.clientes.get(editando).then((c) => {
+    obterCliente(editando).then((c) => {
       if (!c) return navegar("/carteira");
       setF({
         ...VAZIO,
@@ -92,7 +92,7 @@ export function CadastrarCliente() {
     const telefone = somenteDigitos(f.telefone);
     if (telefone && telefone.length < 10) return avisar("Telefone principal incompleto (coloque o DDD).", "erro");
     // Evita cliente duplicado.
-    const todos = await db.clientes.toArray();
+    const todos = await listarClientes();
     const doc = somenteDigitos(f.cnpjCpf);
     const repetido = todos.find(
       (c) =>
@@ -134,11 +134,11 @@ export function CadastrarCliente() {
     };
 
     if (editando) {
-      await db.clientes.update(editando, dados);
+      await atualizarCliente(editando, dados);
       avisar("Cliente atualizado.");
       navegar(-1);
     } else {
-      await db.clientes.add({
+      await adicionarCliente({
         ...dados,
         arquivado: 0,
         dataCadastro: hoje(),

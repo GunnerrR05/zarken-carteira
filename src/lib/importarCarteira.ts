@@ -1,4 +1,4 @@
-import { db, type Cliente } from "../db/db";
+import { gravarClientes, listarClientes, type Cliente } from "../db/db";
 import { hoje } from "./datas";
 import { dataExcel, lerPlanilha, linhasDaAba, texto, type Linha } from "./excel";
 import { normalizar, somenteDigitos } from "./texto";
@@ -44,14 +44,16 @@ export async function importarCarteira(arquivo: File): Promise<ResultadoCarteira
     throw new Error(`A aba "${nomeAba}" não tem as colunas: ${faltando.join(", ")}.`);
   }
 
-  const existentes = await db.clientes.toArray();
+  const existentes = await listarClientes();
   const porDocumento = new Map(existentes.filter((c) => c.cnpjCpf).map((c) => [somenteDigitos(c.cnpjCpf), c]));
   const porNome = new Map(existentes.map((c) => [normalizar(c.empresa), c]));
 
   const resultado: ResultadoCarteira = { novos: 0, atualizados: 0, ignorados: 0 };
   const dia = hoje();
+  /** Clientes que vão ser gravados (novos sem id; existentes com id). */
+  const gravar = new Set<Cliente>();
 
-  await db.transaction("rw", db.clientes, async () => {
+  {
     for (const l of linhas) {
       const empresa = texto(valor(l, "Empresa"));
       if (!empresa) {
@@ -86,34 +88,36 @@ export async function importarCarteira(arquivo: File): Promise<ResultadoCarteira
 
       const doc = somenteDigitos(cnpjCpf);
       const existente = (doc && porDocumento.get(doc)) || porNome.get(normalizar(empresa));
-      if (existente?.id) {
+      if (existente) {
         // Não apaga o que a Anna já preencheu no sistema se a planilha vier em branco.
-        const mesclado: Partial<Cliente> = {};
+        const registroAnterior = existente.registroData;
+        const arquivado = existente.arquivado;
         for (const [k, v] of Object.entries(dados) as [keyof typeof dados, unknown][]) {
-          if (v !== "" && v !== null) (mesclado as Record<string, unknown>)[k] = v;
+          if (v !== "" && v !== null) (existente as unknown as Record<string, unknown>)[k] = v;
         }
-        mesclado.arquivado = existente.arquivado;
-        if (existente.registroData && dados.registroData && existente.registroData > dados.registroData) {
-          mesclado.registroData = existente.registroData;
+        existente.arquivado = arquivado;
+        if (registroAnterior && (!dados.registroData || registroAnterior > dados.registroData)) {
+          existente.registroData = registroAnterior;
         }
-        await db.clientes.update(existente.id, mesclado);
-        resultado.atualizados++;
+        if (!gravar.has(existente)) resultado.atualizados++;
+        gravar.add(existente);
       } else {
-        const id = await db.clientes.add({
+        const novo: Cliente = {
           ...dados,
           dataCadastro: dia,
           proximoContato: null,
           ultimaInteracao: null,
           ultimaCompra: null,
           cicloDias: null,
-        });
-        const novo = { ...dados, id } as Cliente;
+        };
         if (doc) porDocumento.set(doc, novo);
         porNome.set(normalizar(empresa), novo);
+        gravar.add(novo);
         resultado.novos++;
       }
     }
-  });
+  }
 
+  await gravarClientes([...gravar]);
   return resultado;
 }

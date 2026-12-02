@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, type Cliente, type DataISO } from "../db/db";
+import { listarClientes, type Cliente, type DataISO } from "../db/db";
 import { diasEntre, formatarDiaMes, hoje, somarDias } from "./datas";
 import {
   DIAS_PARA_INATIVO,
@@ -59,7 +59,7 @@ export function montarInfo(clientes: Cliente[], dia = hoje()): ClienteInfo[] {
 /** Lista da carteira, sempre atualizada quando o banco muda. */
 export function useCarteira(incluirArquivados = false): ClienteInfo[] | undefined {
   return useLiveQuery(async () => {
-    const todos = await db.clientes.toArray();
+    const todos = await listarClientes();
     // A situação do grupo considera também empresas arquivadas.
     const info = montarInfo(todos);
     return incluirArquivados ? info : info.filter((i) => !i.c.arquivado);

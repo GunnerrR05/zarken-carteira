@@ -13,6 +13,11 @@ Registrar contatos, reativar inativos, oferecer suprimentos na hora certa e acom
 - Login com senha e botão **Bloquear** (atalho Ctrl+L).
 - 3 senhas erradas → pede o **código de recuperação** (escolhido pelo Alan) e depois uma nova senha.
 - Bloqueio automático por tempo parado: opção nas Configurações, **desligada por padrão**.
+- **Dados criptografados** (AES-256-GCM): clientes, contatos, vendas, importações e metas ficam
+  embaralhados no computador. A chave dos dados fica trancada pela senha e pelo código de recuperação
+  (PBKDF2, 310 mil iterações) e só existe na memória enquanto o app está desbloqueado.
+- Sem a senha **e** sem o código, os dados não podem ser recuperados por ninguém.
+- Os backups também serão criptografados. Planilhas exportadas para Excel saem abertas.
 
 ## Telas
 - Do PDF: Menu, Painel do Dia, Listar Carteira, Registrar Contato, Reativação, Suprimentos, Metas e Vendas,

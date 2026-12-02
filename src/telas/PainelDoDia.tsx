@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { db } from "../db/db";
+import { atualizarCliente } from "../db/db";
 import {
   AlarmClock,
   CalendarClock,
@@ -232,7 +232,7 @@ function AlertaRegistroVencido({ lista, aoFechar }: { lista: ClienteInfo[]; aoFe
     avisar(`${i.c.empresa} foi arquivado.`);
   }
   async function manter(i: ClienteInfo) {
-    await db.clientes.update(i.id, { registroDecidido: i.venceRegistro });
+    await atualizarCliente(i.id, { registroDecidido: i.venceRegistro });
   }
 
   return (

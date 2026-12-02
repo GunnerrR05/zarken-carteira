@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { HashRouter, Route, Routes } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, pedirArmazenamentoPermanente } from "./db/db";
+import { bloquearDados } from "./lib/seguranca";
 import { AvisosProvider } from "./componentes/Avisos";
 import { Acesso } from "./telas/Acesso";
 import { Lateral } from "./componentes/Lateral";
@@ -23,7 +24,10 @@ export const useSessao = () => useContext(SessaoContexto);
 
 export function App() {
   const [liberado, setLiberado] = useState(false);
-  const bloquear = useCallback(() => setLiberado(false), []);
+  const bloquear = useCallback(() => {
+    bloquearDados();
+    setLiberado(false);
+  }, []);
 
   const config = useLiveQuery(async () => {
     const itens = await db.configuracoes.bulkGet(["frase", "bloqueioAutomaticoMin", "ultimoBackupNuvem"]);

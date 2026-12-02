@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "../db/db";
+import { listarContatos, listarVendasCliente } from "../db/db";
 import { Campo, Grupo, Modal } from "./Janela";
 import { useAvisos } from "./Avisos";
 import { cidadeUf, type ClienteInfo } from "../lib/carteira";
@@ -32,7 +32,7 @@ function Subtitulo({ i }: { i: ClienteInfo }) {
 
 function Historico({ clienteId }: { clienteId: number }) {
   const contatos = useLiveQuery(
-    () => db.contatos.where("clienteId").equals(clienteId).reverse().sortBy("id"),
+    () => listarContatos(clienteId),
     [clienteId],
   );
   return (
@@ -156,7 +156,7 @@ export function ModalRegistrarContato({ i, aoFechar }: { i: ClienteInfo; aoFecha
 export function ModalDetalhes({ i, aoFechar }: { i: ClienteInfo; aoFechar: () => void }) {
   const c = i.c;
   const compras = useLiveQuery(
-    () => db.vendas.where("clienteId").equals(i.id).reverse().sortBy("data"),
+    () => listarVendasCliente(i.id),
     [i.id],
   );
   const linhas: [string, string][] = [
