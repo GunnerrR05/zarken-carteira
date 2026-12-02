@@ -26,9 +26,11 @@ export function ImportarPlanilha() {
   return (
     <Janela titulo="Importar Planilha da Carteira" largura="normal">
       <p>
-        Escolha a planilha da carteira (.xlsx) no mesmo formato da <b>carteira_inicial_GO_DF.xlsx</b>, aba{" "}
-        <b>CLIENTES</b>. Clientes que já existem (mesmo CNPJ/CPF ou mesmo nome) são atualizados, não duplicados. O
-        que já foi registrado no sistema (contatos, histórico, compras) não é apagado.
+        Escolha a planilha da carteira (.xlsx). Servem a planilha inicial (<b>carteira_inicial_GO_DF.xlsx</b>) e a
+        planilha que o app gera em <b>Carteira → Exportar Excel</b>: dá para exportar, editar no Excel (inclusive
+        acrescentar clientes em novas linhas) e importar de volta. Clientes que já existem (mesmo CNPJ/CPF ou mesmo
+        nome) são atualizados, não duplicados. Célula vazia não apaga o que já está no sistema, e o que já foi
+        registrado no app (contatos, histórico, compras) não é apagado.
       </p>
       <p className="dica">
         O relatório de vendas é importado na tela <b>Metas e Vendas</b>.

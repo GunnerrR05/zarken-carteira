@@ -1,15 +1,46 @@
 import { gravarClientes, listarClientes, type Cliente } from "../db/db";
-import { hoje } from "./datas";
+import { hoje, lerDataDigitada } from "./datas";
 import { dataExcel, lerPlanilha, linhasDaAba, texto, type Linha } from "./excel";
+import { mudancasDaCompra } from "./acoes";
 import { normalizar, somenteDigitos } from "./texto";
 
 /**
- * Importa a planilha da carteira (aba CLIENTES), no formato de
- * "carteira_inicial_GO_DF.xlsx". Clientes já cadastrados (mesmo CNPJ/CPF,
- * ou mesmo nome quando não há documento) são atualizados, não duplicados.
+ * Importa a planilha da carteira. Aceita os dois formatos:
+ *  - a planilha inicial ("carteira_inicial_GO_DF.xlsx", aba CLIENTES);
+ *  - a planilha que o próprio app exporta em Carteira → Exportar Excel
+ *    (assim dá para exportar, editar no Excel e importar de volta).
+ * Clientes já cadastrados (mesmo CNPJ/CPF, ou mesmo nome quando não há documento)
+ * são atualizados, não duplicados. Só mudam os campos que vêm na planilha e
+ * estão preenchidos: célula vazia não apaga o que já está no sistema.
  */
 
-const COLUNAS_OBRIGATORIAS = ["Empresa", "CNPJ/CPF", "Telefone principal (WhatsApp)", "Situação"];
+/** Cada campo e os nomes de coluna aceitos (o primeiro é o nome oficial). */
+export const COLUNAS = {
+  empresa: ["Empresa"],
+  razaoSocial: ["Razão social"],
+  cnpjCpf: ["CNPJ/CPF"],
+  contatoNome: ["Nome da pessoa", "Nome", "Contato"],
+  telefone: ["Telefone principal (WhatsApp)", "Telefone", "WhatsApp"],
+  telefone2: ["Telefone 2"],
+  tipo: ["Tipo"],
+  matrizFilial: ["Matriz/Filial"],
+  grupo: ["Grupo"],
+  cidade: ["Cidade"],
+  uf: ["UF"],
+  cidadeUf: ["Cidade/UF"],
+  vip: ["VIP"],
+  equipamento: ["Equipamento"],
+  segmento: ["Segmento"],
+  situacao: ["Situação"],
+  registro: ["Últ. registro CRM", "Último registro"],
+  interesse: ["Interesse em equipamento"],
+  observacoes: ["Observações"],
+  ultimaCompra: ["Última Compra"],
+  proximoContato: ["Próximo Contato"],
+  arquivado: ["Arquivado"],
+} as const;
+
+type Campo = keyof typeof COLUNAS;
 
 export interface ResultadoCarteira {
   novos: number;
@@ -17,32 +48,69 @@ export interface ResultadoCarteira {
   ignorados: number;
 }
 
-function valor(linha: Linha, coluna: string): unknown {
-  return linha[coluna];
+const VAZIOS = new Set(["", "—", "-", "#N/A"]);
+
+function simNao(v: string): boolean | null {
+  const n = normalizar(v);
+  if (n === "SIM" || n === "S") return true;
+  if (n === "NAO" || n === "N") return false;
+  return null;
 }
 
-function simNao(v: unknown): boolean {
-  return normalizar(v) === "SIM";
-}
-
-function segmento(v: unknown): { segmento: string; segmentoOutro: string } {
-  const s = texto(v).toUpperCase();
-  if (!s) return { segmento: "", segmentoOutro: "" };
-  const conhecidos = ["COMUNICAÇÃO VISUAL", "SUBLIMAÇÃO", "DTG", "DTF", "UV"];
+function segmento(s: string): { segmento: string; segmentoOutro: string } {
+  const conhecidos = ["COMUNICAÇÃO VISUAL", "SUBLIMAÇÃO", "DTG", "DTF", "UV", "OUTROS"];
   const achado = conhecidos.find((k) => normalizar(k) === normalizar(s));
-  return achado ? { segmento: achado, segmentoOutro: "" } : { segmento: "OUTROS", segmentoOutro: texto(v) };
+  return achado ? { segmento: achado, segmentoOutro: "" } : { segmento: "OUTROS", segmentoOutro: s };
+}
+
+/** Datas: aceita data do Excel ou texto dd/mm/aaaa. Textos como "Hoje" ou "Atrasado (28/11)" são ignorados. */
+function data(v: unknown): string | null {
+  if (typeof v === "string") return lerDataDigitada(v.trim());
+  return dataExcel(v);
+}
+
+/** "GOIANIA/GO" → cidade GOIANIA, UF GO. */
+function separarCidadeUf(v: string): { cidade: string; uf: string } {
+  const m = v.match(/^(.*)\/\s*([A-Za-z]{2})\s*$/);
+  return m ? { cidade: m[1].trim(), uf: m[2].toUpperCase() } : { cidade: v.trim(), uf: "" };
 }
 
 export async function importarCarteira(arquivo: File): Promise<ResultadoCarteira> {
   const livro = await lerPlanilha(arquivo);
-  const nomeAba = livro.SheetNames.find((n) => normalizar(n) === "CLIENTES") ?? livro.SheetNames[0];
-  const linhas = linhasDaAba(livro, nomeAba);
-  if (linhas.length === 0) throw new Error("A planilha não tem clientes.");
-
-  const faltando = COLUNAS_OBRIGATORIAS.filter((c) => !(c in linhas[0]));
-  if (faltando.length) {
-    throw new Error(`A aba "${nomeAba}" não tem as colunas: ${faltando.join(", ")}.`);
+  // Usa a aba que tiver a coluna Empresa (de preferência "CLIENTES").
+  const abas = [
+    ...livro.SheetNames.filter((n) => normalizar(n) === "CLIENTES"),
+    ...livro.SheetNames.filter((n) => normalizar(n) !== "CLIENTES"),
+  ];
+  const nomeAba = abas.find((n) => {
+    const l = linhasDaAba(livro, n);
+    return l.length > 0 && "Empresa" in l[0];
+  });
+  if (!nomeAba) {
+    throw new Error('Não achei a lista de clientes. A planilha precisa de uma coluna chamada "Empresa".');
   }
+  const linhas = linhasDaAba(livro, nomeAba);
+
+  // Qual coluna da planilha corresponde a cada campo.
+  const cabecalho = Object.keys(linhas[0]);
+  const coluna = Object.fromEntries(
+    (Object.keys(COLUNAS) as Campo[]).map((campo) => [
+      campo,
+      COLUNAS[campo].map((nome) => cabecalho.find((h) => normalizar(h) === normalizar(nome))).find(Boolean) ?? null,
+    ]),
+  ) as Record<Campo, string | null>;
+
+  if (!coluna.telefone && !coluna.cnpjCpf) {
+    throw new Error(
+      `A aba "${nomeAba}" não parece ser a carteira: faltam as colunas de telefone ("Telefone principal (WhatsApp)" ou "Telefone") e "CNPJ/CPF".`,
+    );
+  }
+
+  const ler = (l: Linha, campo: Campo): unknown => (coluna[campo] ? l[coluna[campo]!] : undefined);
+  const lerTexto = (l: Linha, campo: Campo): string => {
+    const t = texto(ler(l, campo));
+    return VAZIOS.has(t) ? "" : t;
+  };
 
   const existentes = await listarClientes();
   const porDocumento = new Map(existentes.filter((c) => c.cnpjCpf).map((c) => [somenteDigitos(c.cnpjCpf), c]));
@@ -53,68 +121,112 @@ export async function importarCarteira(arquivo: File): Promise<ResultadoCarteira
   /** Clientes que vão ser gravados (novos sem id; existentes com id). */
   const gravar = new Set<Cliente>();
 
-  {
-    for (const l of linhas) {
-      const empresa = texto(valor(l, "Empresa"));
-      if (!empresa) {
-        resultado.ignorados++;
-        continue;
-      }
-      const cnpjCpf = texto(valor(l, "CNPJ/CPF"));
-      const situacao = normalizar(valor(l, "Situação"));
-      const tipoDoc = normalizar(valor(l, "Tipo"));
+  for (const l of linhas) {
+    const empresa = lerTexto(l, "empresa");
+    if (!empresa) {
+      resultado.ignorados++;
+      continue;
+    }
 
-      const dados: Omit<Cliente, "id" | "dataCadastro" | "proximoContato" | "ultimaInteracao" | "ultimaCompra" | "cicloDias"> = {
+    // Só entram os campos que vieram preenchidos.
+    const dados: Partial<Cliente> = { empresa };
+    const textos: [Campo, keyof Cliente][] = [
+      ["razaoSocial", "razaoSocial"],
+      ["cnpjCpf", "cnpjCpf"],
+      ["contatoNome", "contatoNome"],
+      ["matrizFilial", "matrizFilial"],
+      ["grupo", "grupo"],
+      ["equipamento", "equipamento"],
+      ["observacoes", "observacoes"],
+    ];
+    for (const [campo, chave] of textos) {
+      const t = lerTexto(l, campo);
+      if (t) (dados as Record<string, unknown>)[chave] = t;
+    }
+    const telefone = somenteDigitos(lerTexto(l, "telefone"));
+    if (telefone) dados.telefone = telefone;
+    const telefone2 = somenteDigitos(lerTexto(l, "telefone2"));
+    if (telefone2) dados.telefone2 = telefone2;
+
+    const cidadeUf = lerTexto(l, "cidadeUf");
+    if (cidadeUf) Object.assign(dados, separarCidadeUf(cidadeUf));
+    const cidade = lerTexto(l, "cidade");
+    if (cidade) dados.cidade = cidade;
+    const uf = lerTexto(l, "uf");
+    if (uf) dados.uf = uf.toUpperCase();
+
+    const doc = somenteDigitos(dados.cnpjCpf ?? "");
+    const tipo = normalizar(lerTexto(l, "tipo"));
+    if (tipo === "CNPJ" || tipo === "CPF") dados.tipoDocumento = tipo;
+    else if (doc.length === 14) dados.tipoDocumento = "CNPJ";
+    else if (doc.length === 11) dados.tipoDocumento = "CPF";
+    if (!dados.matrizFilial && doc.length === 14) {
+      dados.matrizFilial = doc.slice(8, 12) === "0001" ? "Matriz" : `Filial ${doc.slice(8, 12)}`;
+    }
+
+    const vip = simNao(lerTexto(l, "vip"));
+    if (vip !== null) dados.vip = vip;
+    const interesse = simNao(lerTexto(l, "interesse"));
+    if (interesse !== null) dados.interesseEquipamento = interesse;
+    const seg = lerTexto(l, "segmento");
+    if (seg) Object.assign(dados, segmento(seg));
+    const situacao = normalizar(lerTexto(l, "situacao"));
+    if (situacao === "ATIVO" || situacao === "INATIVO") dados.situacaoInicial = situacao;
+
+    const registro = data(ler(l, "registro"));
+    const ultimaCompra = data(ler(l, "ultimaCompra"));
+    const proximo = data(ler(l, "proximoContato"));
+    if (proximo) dados.proximoContato = proximo;
+    const arquivar = simNao(lerTexto(l, "arquivado"));
+
+    const existente = (doc && porDocumento.get(doc)) || porNome.get(normalizar(empresa));
+    if (existente) {
+      Object.assign(existente, dados);
+      // O registro só anda para frente.
+      if (registro && (!existente.registroData || registro > existente.registroData)) existente.registroData = registro;
+      // Compra mais nova que a do sistema conta como compra (renova o registro, reativa...).
+      if (ultimaCompra) Object.assign(existente, mudancasDaCompra(existente, ultimaCompra));
+      if (arquivar !== null && Boolean(existente.arquivado) !== arquivar) {
+        existente.arquivado = arquivar ? 1 : 0;
+        existente.arquivadoEm = arquivar ? dia : null;
+      }
+      if (!gravar.has(existente)) resultado.atualizados++;
+      gravar.add(existente);
+    } else {
+      const novo: Cliente = {
         empresa,
-        razaoSocial: texto(valor(l, "Razão social")),
-        cnpjCpf,
-        tipoDocumento: tipoDoc === "CNPJ" || tipoDoc === "CPF" ? tipoDoc : "",
-        matrizFilial: texto(valor(l, "Matriz/Filial")),
-        grupo: texto(valor(l, "Grupo")),
-        contatoNome: texto(valor(l, "Nome da pessoa")),
-        telefone: somenteDigitos(valor(l, "Telefone principal (WhatsApp)")),
-        telefone2: somenteDigitos(valor(l, "Telefone 2")),
-        cidade: texto(valor(l, "Cidade")),
-        uf: texto(valor(l, "UF")).toUpperCase(),
-        vip: simNao(valor(l, "VIP")),
-        equipamento: texto(valor(l, "Equipamento")),
-        ...segmento(valor(l, "Segmento")),
-        interesseEquipamento: simNao(valor(l, "Interesse em equipamento")),
-        observacoes: texto(valor(l, "Observações")),
-        arquivado: 0,
-        situacaoInicial: situacao === "ATIVO" ? "ATIVO" : situacao === "INATIVO" ? "INATIVO" : "",
-        registroData: dataExcel(valor(l, "Últ. registro CRM")),
+        razaoSocial: "",
+        cnpjCpf: "",
+        tipoDocumento: "",
+        matrizFilial: "",
+        grupo: "",
+        contatoNome: "",
+        telefone: "",
+        telefone2: "",
+        cidade: "",
+        uf: "",
+        vip: false,
+        equipamento: "",
+        segmento: "",
+        segmentoOutro: "",
+        interesseEquipamento: false,
+        observacoes: "",
+        situacaoInicial: "",
+        proximoContato: null,
+        ...dados,
+        arquivado: arquivar ? 1 : 0,
+        arquivadoEm: arquivar ? dia : null,
+        dataCadastro: dia,
+        ultimaInteracao: null,
+        ultimaCompra: ultimaCompra,
+        // Sem data de registro na planilha, o registro começa no dia da importação.
+        registroData: registro ?? dia,
+        cicloDias: null,
       };
-
-      const doc = somenteDigitos(cnpjCpf);
-      const existente = (doc && porDocumento.get(doc)) || porNome.get(normalizar(empresa));
-      if (existente) {
-        // Não apaga o que a Anna já preencheu no sistema se a planilha vier em branco.
-        const registroAnterior = existente.registroData;
-        const arquivado = existente.arquivado;
-        for (const [k, v] of Object.entries(dados) as [keyof typeof dados, unknown][]) {
-          if (v !== "" && v !== null) (existente as unknown as Record<string, unknown>)[k] = v;
-        }
-        existente.arquivado = arquivado;
-        if (registroAnterior && (!dados.registroData || registroAnterior > dados.registroData)) {
-          existente.registroData = registroAnterior;
-        }
-        if (!gravar.has(existente)) resultado.atualizados++;
-        gravar.add(existente);
-      } else {
-        const novo: Cliente = {
-          ...dados,
-          dataCadastro: dia,
-          proximoContato: null,
-          ultimaInteracao: null,
-          ultimaCompra: null,
-          cicloDias: null,
-        };
-        if (doc) porDocumento.set(doc, novo);
-        porNome.set(normalizar(empresa), novo);
-        gravar.add(novo);
-        resultado.novos++;
-      }
+      if (doc) porDocumento.set(doc, novo);
+      porNome.set(normalizar(empresa), novo);
+      gravar.add(novo);
+      resultado.novos++;
     }
   }
 

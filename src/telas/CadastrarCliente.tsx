@@ -145,7 +145,8 @@ export function CadastrarCliente() {
         ultimaInteracao: null,
         ultimaCompra: null,
         situacaoInicial: "INATIVO",
-        registroData: null,
+        // O registro de 90 dias começa no dia do cadastro.
+        registroData: hoje(),
         cicloDias: null,
       });
       avisar("Cliente cadastrado.");

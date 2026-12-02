@@ -47,23 +47,34 @@ export function ListarCarteira() {
     exportarExcel(
       "carteira.xlsx",
       "Carteira",
-      lista.map((i) => ({
-        "Próximo Contato": textoProximoContato(i).texto,
-        Nome: i.c.contatoNome,
-        Empresa: i.c.empresa,
-        "Razão social": i.c.razaoSocial,
-        "CNPJ/CPF": i.c.cnpjCpf,
-        "Cidade/UF": cidadeUf(i.c),
-        Situação: i.situacao,
-        VIP: i.c.vip ? "SIM" : "NÃO",
-        Equipamento: i.c.equipamento,
-        Segmento: i.c.segmento === "OUTROS" && i.c.segmentoOutro ? i.c.segmentoOutro : i.c.segmento,
-        "Última Compra": formatarData(i.ultimaCompra),
-        Telefone: formatarTelefone(i.c.telefone),
-        "Telefone 2": i.c.telefone2 ? formatarTelefone(i.c.telefone2) : "",
-        Grupo: i.c.grupo,
-        Arquivado: i.c.arquivado ? "SIM" : "NÃO",
-      })),
+      // Mesmos nomes de coluna que a importação entende: dá para editar no Excel e importar de volta.
+      lista.map((i) => {
+        const vazio = (d: string | null | undefined) => (d ? formatarData(d) : "");
+        return {
+          "Próximo Contato": vazio(i.c.proximoContato),
+          Empresa: i.c.empresa,
+          "Nome da pessoa": i.c.contatoNome,
+          "Razão social": i.c.razaoSocial,
+          "CNPJ/CPF": i.c.cnpjCpf,
+          Cidade: i.c.cidade,
+          UF: i.c.uf,
+          Situação: i.situacao,
+          VIP: i.c.vip ? "SIM" : "NÃO",
+          Equipamento: i.c.equipamento,
+          Segmento: i.c.segmento === "OUTROS" && i.c.segmentoOutro ? i.c.segmentoOutro : i.c.segmento,
+          // A compra do próprio cliente (a do grupo aparece na tela, mas não vai para a planilha).
+          "Última Compra": vazio(i.c.ultimaCompra),
+          "Telefone principal (WhatsApp)": i.c.telefone ? formatarTelefone(i.c.telefone) : "",
+          "Telefone 2": i.c.telefone2 ? formatarTelefone(i.c.telefone2) : "",
+          Grupo: i.c.grupo,
+          Tipo: i.c.tipoDocumento,
+          "Matriz/Filial": i.c.matrizFilial,
+          "Interesse em equipamento": i.c.interesseEquipamento ? "SIM" : "NÃO",
+          "Últ. registro CRM": vazio(i.c.registroData),
+          Observações: i.c.observacoes,
+          Arquivado: i.c.arquivado ? "SIM" : "NÃO",
+        };
+      }),
     );
   }
 
