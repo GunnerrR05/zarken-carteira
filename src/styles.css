@@ -1331,26 +1331,46 @@ input[type="radio"] {
 }
 
 /* ---------- Títulos de coluna que ordenam ---------- */
-.titulo-ordenavel {
-  all: unset;
+/* "button.titulo-ordenavel" vence o estilo geral dos botões (que deixava um fundo claro). */
+.tabela th button.titulo-ordenavel {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  cursor: pointer;
+  gap: 6px;
+  margin: -4px -8px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-weight: 600;
   white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
 }
-.titulo-ordenavel svg {
-  opacity: 0.45;
+.tabela th button.titulo-ordenavel svg {
+  opacity: 0.35;
+  transition: opacity 0.12s;
 }
-.titulo-ordenavel:hover svg,
-.titulo-ordenavel.ativo svg {
+/* Passar o mouse: só um contorno suave. */
+.tabela th button.titulo-ordenavel:hover {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+.tabela th button.titulo-ordenavel:hover svg {
+  opacity: 0.8;
+}
+/* Coluna escolhida: fundo leve e seta acesa. */
+.tabela th button.titulo-ordenavel.ativo {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.tabela th button.titulo-ordenavel.ativo svg {
   opacity: 1;
 }
-.titulo-ordenavel:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-  border-radius: 3px;
+.tabela th button.titulo-ordenavel:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.8);
+  outline-offset: 1px;
 }
 
 /* ---------- Atualizar Planilha ---------- */
