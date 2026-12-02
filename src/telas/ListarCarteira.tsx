@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Archive, ArchiveRestore, Copy, Eye, FileDown, MessageCircle, Pencil, PhoneCall, ShoppingCart, MessageSquareText } from "lucide-react";
 import { Janela } from "../componentes/Janela";
 import { EtiquetaProximoContato, EtiquetaSituacao, EtiquetaVip } from "../componentes/Etiquetas";
 import { useAcoesCliente } from "../componentes/AcoesCliente";
+import { useOrdenacao } from "../componentes/Ordenacao";
 import {
   cidadeUf,
   combinaBusca,
@@ -13,7 +14,7 @@ import {
 } from "../lib/carteira";
 import { formatarData } from "../lib/datas";
 import { exportarCarteira } from "../lib/importarCarteira";
-import { formatarTelefone, normalizar } from "../lib/texto";
+import { formatarTelefone, normalizar, somenteDigitos } from "../lib/texto";
 
 const FILTROS_VAZIOS = { busca: "", uf: "", situacao: "", equipamento: "", vip: "" };
 
@@ -36,6 +37,24 @@ export function ListarCarteira() {
       .sort((a, b) => ordemUrgencia(a).localeCompare(ordemUrgencia(b)) || a.c.empresa.localeCompare(b.c.empresa));
   }, [carteira, f]);
 
+  // Clicar no título da coluna ordena (crescente → decrescente → padrão por urgência).
+  const { ordenar, titulo } = useOrdenacao<ClienteInfo, ColunaCarteira>(
+    {
+      proximo: (i) => i.c.proximoContato,
+      empresa: (i) => i.c.empresa,
+      contato: (i) => i.c.contatoNome,
+      cnpj: (i) => somenteDigitos(i.c.cnpjCpf),
+      cidade: (i) => cidadeUf(i.c).replace("—", ""),
+      situacao: (i) => i.situacao,
+      vip: (i) => (i.c.vip ? 0 : 1), // crescente = VIP primeiro
+      equipamento: (i) => i.c.equipamento,
+      ultimaCompra: (i) => i.ultimaCompra,
+      telefone: (i) => i.c.telefone,
+    },
+    (i) => i.c.empresa,
+  );
+  const listaOrdenada = useMemo(() => ordenar(lista), [lista, ordenar]);
+
   const selecionado = lista.find((i) => i.id === selecionadoId);
   const { acoes, modais } = useAcoesCliente(selecionado);
 
@@ -45,7 +64,7 @@ export function ListarCarteira() {
 
   function exportar() {
     // Mesmo formato da planilha inicial: dá para editar no Excel e importar de volta.
-    exportarCarteira(lista.map((i) => ({ c: i.c, situacao: i.situacao })));
+    exportarCarteira(listaOrdenada.map((i) => ({ c: i.c, situacao: i.situacao })));
   }
 
   return (
@@ -129,7 +148,8 @@ export function ListarCarteira() {
       </div>
 
       <TabelaCarteira
-        lista={lista}
+        lista={listaOrdenada}
+        titulo={titulo}
         selecionadoId={selecionadoId}
         aoSelecionar={setSelecionadoId}
         aoAbrir={(id) => {
@@ -142,13 +162,27 @@ export function ListarCarteira() {
   );
 }
 
+type ColunaCarteira =
+  | "proximo"
+  | "empresa"
+  | "contato"
+  | "cnpj"
+  | "cidade"
+  | "situacao"
+  | "vip"
+  | "equipamento"
+  | "ultimaCompra"
+  | "telefone";
+
 function TabelaCarteira({
   lista,
+  titulo,
   selecionadoId,
   aoSelecionar,
   aoAbrir,
 }: {
   lista: ClienteInfo[];
+  titulo: (coluna: ColunaCarteira, texto: string) => ReactNode;
   selecionadoId: number | null;
   aoSelecionar: (id: number) => void;
   aoAbrir: (id: number) => void;
@@ -158,16 +192,16 @@ function TabelaCarteira({
       <table className="tabela">
         <thead>
           <tr>
-            <th>Próximo Contato</th>
-            <th>Empresa</th>
-            <th>Contato</th>
-            <th>CNPJ/CPF</th>
-            <th>Cidade/UF</th>
-            <th>Situação</th>
-            <th>VIP</th>
-            <th>Equipamento</th>
-            <th>Última Compra</th>
-            <th>Telefone</th>
+            {titulo("proximo", "Próximo Contato")}
+            {titulo("empresa", "Empresa")}
+            {titulo("contato", "Contato")}
+            {titulo("cnpj", "CNPJ/CPF")}
+            {titulo("cidade", "Cidade/UF")}
+            {titulo("situacao", "Situação")}
+            {titulo("vip", "VIP")}
+            {titulo("equipamento", "Equipamento")}
+            {titulo("ultimaCompra", "Última Compra")}
+            {titulo("telefone", "Telefone")}
           </tr>
         </thead>
         <tbody>
