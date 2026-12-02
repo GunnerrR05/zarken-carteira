@@ -159,12 +159,8 @@ export function CadastrarCliente() {
   return (
     <Janela
       titulo={editando ? "Editar Cliente" : "Cadastrar Cliente"}
+      resumo="Campos com * são obrigatórios."
       largura="normal"
-      acoes={
-        <button className="primario" onClick={salvar}>
-          {editando ? "Salvar Alterações" : "Cadastrar"}
-        </button>
-      }
     >
       <Grupo titulo="Empresa">
         <div className="form-grade">
@@ -248,6 +244,24 @@ export function CadastrarCliente() {
           </Campo>
         </div>
       </Grupo>
+
+      {/* Botões embaixo, à direita: Cancelar e a ação principal. */}
+      <div className="rodape-formulario">
+        <button
+          onClick={() => {
+            if (editando) navegar(-1);
+            else {
+              setF(VAZIO);
+              navegar("/carteira");
+            }
+          }}
+        >
+          Cancelar
+        </button>
+        <button className="primario" onClick={salvar}>
+          {editando ? "Salvar alterações" : "Cadastrar cliente"}
+        </button>
+      </div>
     </Janela>
   );
 }

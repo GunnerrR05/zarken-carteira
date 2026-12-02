@@ -1409,3 +1409,16 @@ button.perigo-forte {
 button.perigo-forte:hover:not(:disabled) {
   background: #8f1c13;
 }
+
+/* Botões no fim de formulários (Cancelar + ação principal, à direita) */
+.rodape-formulario {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 4px 0 8px;
+}
+.rodape-formulario button {
+  min-width: 130px;
+  justify-content: center;
+  padding: 0.6em 1.3em;
+}
