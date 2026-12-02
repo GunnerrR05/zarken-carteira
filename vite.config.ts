@@ -1,10 +1,12 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+import pacote from "./package.json" with { type: "json" };
 
 // O app é publicado no GitHub Pages em /zarken-carteira/.
 export default defineConfig({
   base: "/zarken-carteira/",
+  define: { __VERSAO__: JSON.stringify(pacote.version) },
   plugins: [
     react(),
     VitePWA({

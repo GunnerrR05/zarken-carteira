@@ -1275,3 +1275,57 @@ button.link {
   border-color: transparent;
   color: var(--azul);
 }
+
+/* ---------- Backup, Personalizar, Configurações ---------- */
+.titulo-secao svg {
+  vertical-align: -3px;
+  margin-right: 4px;
+  color: var(--principal);
+}
+.passos {
+  margin: 6px 0 12px;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.temas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.tema {
+  justify-content: flex-start;
+  background: var(--superficie-forte);
+  border-color: var(--borda);
+}
+.tema.ativo {
+  border-color: var(--principal);
+  box-shadow: 0 0 0 2px var(--principal-claro);
+}
+.amostra {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+}
+.cor-propria {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 12px;
+}
+.cor-propria input[type="color"] {
+  width: 54px;
+  height: 38px;
+  padding: 2px;
+}
+.grade-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+input[type="radio"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--principal);
+}

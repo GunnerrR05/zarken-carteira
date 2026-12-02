@@ -20,6 +20,13 @@ import { FollowUps } from "./telas/FollowUps";
 import { Dashboard } from "./telas/Dashboard";
 import { Mensagens } from "./telas/Mensagens";
 import { Agenda } from "./telas/Agenda";
+import { BackupTela } from "./telas/Backup";
+import { Personalizar } from "./telas/Personalizar";
+import { Configuracoes } from "./telas/Configuracoes";
+import { backupAutomatico, estadoNuvem } from "./lib/backup";
+import { aplicarTema, TEMA_PADRAO, type PreferenciasTema } from "./lib/tema";
+import { lerConfig } from "./db/db";
+import { hoje } from "./lib/datas";
 
 interface Sessao {
   bloquear: () => void;
@@ -43,12 +50,25 @@ export function App() {
       frase: (itens[0]?.valor as string) || "Nenhum cliente esquecido.",
       bloqueioMin: (itens[1]?.valor as number) || 0,
       ultimoBackupNuvem: (itens[2]?.valor as string) || "",
+      nuvem: await estadoNuvem(),
     };
   });
 
   useEffect(() => {
     pedirArmazenamentoPermanente();
+    lerConfig<PreferenciasTema>("tema", TEMA_PADRAO).then(aplicarTema);
   }, []);
+
+  // Backup automático na nuvem: ao entrar (1x por dia) e ao fechar/minimizar.
+  useEffect(() => {
+    if (!liberado) return;
+    backupAutomatico("abrir");
+    const aoSair = () => {
+      if (document.visibilityState === "hidden") backupAutomatico("fechar");
+    };
+    document.addEventListener("visibilitychange", aoSair);
+    return () => document.removeEventListener("visibilitychange", aoSair);
+  }, [liberado]);
 
   // Atalho Ctrl+L para bloquear.
   useEffect(() => {
@@ -78,9 +98,16 @@ export function App() {
     };
   }, [liberado, config?.bloqueioMin, bloquear]);
 
-  const statusBackup = config?.ultimoBackupNuvem
-    ? `Backup na nuvem: ${config.ultimoBackupNuvem.slice(0, 10).split("-").reverse().join("/")}`
-    : "Backup na nuvem: não configurado";
+  const ultimo = config?.ultimoBackupNuvem ?? "";
+  const hojeTexto = hoje();
+  const statusBackup =
+    config?.nuvem === "sem-pasta" || !config
+      ? "Backup na nuvem: não configurado"
+      : config.nuvem === "sem-permissao"
+        ? "Backup na nuvem: reconectar a pasta"
+        : ultimo.slice(0, 10) === hojeTexto
+          ? `Backup na nuvem: em dia (${ultimo.slice(11, 16)})`
+          : `Backup na nuvem: ${ultimo ? ultimo.slice(0, 10).split("-").reverse().join("/") : "nunca"}`;
 
   return (
     <AvisosProvider>
@@ -106,6 +133,9 @@ export function App() {
                   <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="/mensagens" element={<Mensagens />} />
                   <Route path="/agenda" element={<Agenda />} />
+                  <Route path="/backup" element={<BackupTela />} />
+                  <Route path="/personalizar" element={<Personalizar />} />
+                  <Route path="/configuracoes" element={<Configuracoes />} />
                   <Route path="*" element={<EmConstrucao />} />
                 </Routes>
               </main>
