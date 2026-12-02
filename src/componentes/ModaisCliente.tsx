@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { listarContatos, listarVendasCliente } from "../db/db";
 import { Campo, Grupo, Modal } from "./Janela";
+import { EtiquetaSituacao } from "./Etiquetas";
 import { useAvisos } from "./Avisos";
 import { cidadeUf, type ClienteInfo } from "../lib/carteira";
 import { formatarData, hoje, somarDias } from "../lib/datas";
@@ -16,7 +17,7 @@ import {
 import { abrirWhatsApp } from "../lib/whatsapp";
 
 function Situacao({ valor }: { valor: string }) {
-  return <b className={valor === "ATIVO" ? "txt-ativo" : "txt-inativo"}>{valor}</b>;
+  return <EtiquetaSituacao situacao={valor} />;
 }
 
 function Subtitulo({ i }: { i: ClienteInfo }) {

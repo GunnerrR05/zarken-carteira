@@ -3,9 +3,17 @@ import type { ClienteInfo } from "../lib/carteira";
 import { textoProximoContato } from "../lib/carteira";
 import { hoje } from "../lib/datas";
 
-/** Etiqueta colorida: verde = ativo, vermelho = inativo. */
+const SITUACAO_VISUAL: Record<string, [string, string]> = {
+  ATIVO: ["Ativo", "pilula-verde"],
+  INATIVO: ["Inativo", "pilula-vermelha"],
+  PROSPECT: ["Prospect", "pilula-azul"],
+  SUSPENSO: ["Suspenso", "pilula-cinza"],
+};
+
+/** Etiqueta colorida: verde = ativo, vermelho = inativo, azul = prospect, cinza = suspenso. */
 export function EtiquetaSituacao({ situacao }: { situacao: string }) {
-  return <span className={`pilula ${situacao === "ATIVO" ? "pilula-verde" : "pilula-vermelha"}`}>{situacao === "ATIVO" ? "Ativo" : "Inativo"}</span>;
+  const [nome, cor] = SITUACAO_VISUAL[situacao] ?? [situacao, "pilula-cinza"];
+  return <span className={`pilula ${cor}`}>{nome}</span>;
 }
 
 export function EtiquetaVip({ vip }: { vip: boolean }) {

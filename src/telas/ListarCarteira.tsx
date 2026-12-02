@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Archive, ArchiveRestore, Copy, Eye, FileDown, MessageCircle, Pencil, PhoneCall, ShoppingCart, MessageSquareText, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Eye, FileDown, MessageCircle, Pencil, PhoneCall, ShoppingCart, MessageSquareText, Trash2, Ban } from "lucide-react";
 import { Janela } from "../componentes/Janela";
 import { EtiquetaProximoContato, EtiquetaSituacao, EtiquetaVip } from "../componentes/Etiquetas";
 import { useAcoesCliente } from "../componentes/AcoesCliente";
@@ -14,15 +14,19 @@ import {
 } from "../lib/carteira";
 import { formatarData } from "../lib/datas";
 import { exportarCarteira } from "../lib/importarCarteira";
+import { suspenderCliente } from "../lib/acoes";
+import { useAvisos } from "../componentes/Avisos";
 import { formatarTelefone, normalizar, somenteDigitos } from "../lib/texto";
 
 const FILTROS_VAZIOS = { busca: "", uf: "", situacao: "", equipamento: "", vip: "" };
 
 export function ListarCarteira() {
   const [mostrarArquivados, setMostrarArquivados] = useState(false);
-  const carteira = useCarteira(mostrarArquivados);
   const [f, setF] = useState(FILTROS_VAZIOS);
+  // Suspensos ficam arquivados: ao filtrar por Suspenso, eles aparecem.
+  const carteira = useCarteira(mostrarArquivados || f.situacao === "SUSPENSO");
   const [selecionadoId, setSelecionadoId] = useState<number | null>(null);
+  const { avisar, confirmar } = useAvisos();
 
   const ufs = useMemo(() => [...new Set((carteira ?? []).map((i) => i.c.uf).filter(Boolean))].sort(), [carteira]);
 
@@ -61,7 +65,31 @@ export function ListarCarteira() {
 
   const total = carteira?.filter((i) => !i.c.arquivado) ?? [];
   const ativos = total.filter((i) => i.situacao === "ATIVO").length;
+  const inativos = total.filter((i) => i.situacao === "INATIVO").length;
+  const prospects = total.filter((i) => i.situacao === "PROSPECT").length;
   const vip = total.filter((i) => i.c.vip).length;
+
+  async function suspender() {
+    if (!selecionado) return;
+    const c = selecionado.c;
+    if (c.suspenso) {
+      await suspenderCliente(c.id!, false);
+      return avisar(`${c.empresa} não está mais suspenso e voltou para a carteira.`);
+    }
+    const ok = await confirmar(
+      "Suspender cliente",
+      <>
+        Marcar <b>{c.empresa}</b> como <b>suspenso</b> (CNPJ cancelado / não trabalha mais com isso)? Ele é{" "}
+        <b>arquivado</b>: some das listas, mas continua guardado para consulta (filtro Situação → Suspenso).
+      </>,
+      "Suspender",
+      "Cancelar",
+    );
+    if (!ok) return;
+    await suspenderCliente(c.id!, true);
+    setSelecionadoId(null);
+    avisar(`${c.empresa} foi suspenso e arquivado.`);
+  }
 
   function exportar() {
     // Mesmo formato da planilha inicial: dá para editar no Excel e importar de volta.
@@ -71,7 +99,9 @@ export function ListarCarteira() {
   return (
     <Janela
       titulo="Carteira de Clientes"
-      resumo={`${total.length} clientes · ${ativos} ativos · ${total.length - ativos} inativos · ${vip} VIP`}
+      resumo={`${total.length} clientes · ${ativos} ativos · ${inativos} inativos · ${prospects} ${
+        prospects === 1 ? "prospect" : "prospects"
+      } · ${vip} VIP`}
       acoes={
         <>
           <button className="primario" onClick={acoes.contato} disabled={!selecionado}>
@@ -98,6 +128,9 @@ export function ListarCarteira() {
           <button onClick={acoes.arquivar} disabled={!selecionado}>
             {selecionado?.c.arquivado ? <ArchiveRestore size={16} aria-hidden /> : <Archive size={16} aria-hidden />}
             {selecionado?.c.arquivado ? "Desarquivar" : "Arquivar"}
+          </button>
+          <button onClick={suspender} disabled={!selecionado}>
+            <Ban size={16} aria-hidden /> {selecionado?.c.suspenso ? "Tirar suspensão" : "Suspender"}
           </button>
           <button
             className="perigo"
@@ -134,8 +167,10 @@ export function ListarCarteira() {
           <span>Situação</span>
           <select value={f.situacao} onChange={(e) => setF({ ...f, situacao: e.target.value })}>
             <option value="">Todas</option>
-            <option>ATIVO</option>
-            <option>INATIVO</option>
+            <option value="ATIVO">Ativo</option>
+            <option value="INATIVO">Inativo</option>
+            <option value="PROSPECT">Prospect</option>
+            <option value="SUSPENSO">Suspenso</option>
           </select>
         </label>
         <label className="campo">

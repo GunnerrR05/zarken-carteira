@@ -24,6 +24,8 @@ type Formulario = {
   interesseEquipamento: boolean;
   observacoes: string;
   proximoContato: string;
+  /** prospect = ainda não comprou; cliente = ativo/inativo pelas compras; suspenso = CNPJ cancelado. */
+  situacao: "prospect" | "cliente" | "suspenso";
 };
 
 const VAZIO: Formulario = {
@@ -44,6 +46,8 @@ const VAZIO: Formulario = {
   interesseEquipamento: false,
   observacoes: "",
   proximoContato: "",
+  // Quem ela acabou de encontrar é um lead: começa como prospect.
+  situacao: "prospect",
 };
 
 const UFS = ["GO", "DF", "AC", "AL", "AM", "AP", "BA", "CE", "ES", "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO"];
@@ -70,6 +74,9 @@ export function CadastrarCliente() {
   const { avisar, confirmar } = useAvisos();
   const [f, setF] = useState<Formulario>(VAZIO);
   const [carregado, setCarregado] = useState(!editando);
+  const [situacaoAntiga, setSituacaoAntiga] = useState<Cliente["situacaoInicial"]>("");
+  const [jaComprou, setJaComprou] = useState(false);
+  const [eraSuspenso, setEraSuspenso] = useState(false);
 
   useEffect(() => {
     if (!editando) return;
@@ -79,7 +86,11 @@ export function CadastrarCliente() {
         ...VAZIO,
         ...c,
         proximoContato: c.proximoContato ?? "",
+        situacao: c.suspenso ? "suspenso" : c.situacaoInicial === "PROSPECT" && !c.ultimaCompra ? "prospect" : "cliente",
       });
+      setSituacaoAntiga(c.situacaoInicial);
+      setJaComprou(!!c.ultimaCompra);
+      setEraSuspenso(!!c.suspenso);
       setCarregado(true);
     });
   }, [editando, navegar]);
@@ -131,10 +142,24 @@ export function CadastrarCliente() {
       interesseEquipamento: f.interesseEquipamento,
       observacoes: f.observacoes.trim(),
       proximoContato: f.proximoContato || null,
+      situacaoInicial: (f.situacao === "prospect"
+        ? "PROSPECT"
+        : situacaoAntiga === "ATIVO" || situacaoAntiga === "INATIVO"
+          ? situacaoAntiga
+          : "INATIVO") as Cliente["situacaoInicial"],
     };
+    // Suspenso fica arquivado (só para consulta); tirar a suspensão traz de volta.
+    const suspensao: Partial<Cliente> =
+      f.situacao === "suspenso"
+        ? eraSuspenso
+          ? { suspenso: true }
+          : { suspenso: true, arquivado: 1, arquivadoEm: hoje() }
+        : eraSuspenso
+          ? { suspenso: false, arquivado: 0, arquivadoEm: null }
+          : { suspenso: false };
 
     if (editando) {
-      await atualizarCliente(editando, dados);
+      await atualizarCliente(editando, { ...dados, ...suspensao });
       avisar("Cliente atualizado.");
       navegar(-1);
     } else {
@@ -144,7 +169,7 @@ export function CadastrarCliente() {
         dataCadastro: hoje(),
         ultimaInteracao: null,
         ultimaCompra: null,
-        situacaoInicial: "INATIVO",
+        suspenso: false,
         // O registro de 90 dias começa no dia do cadastro.
         registroData: hoje(),
         cicloDias: null,
@@ -162,6 +187,40 @@ export function CadastrarCliente() {
       resumo="Campos com * são obrigatórios."
       largura="normal"
     >
+      <Grupo titulo="Situação">
+        <div className="escolha-situacao" role="radiogroup" aria-label="Situação do cliente">
+          {(
+            [
+              ["prospect", "Prospect", "Ainda não comprou (lead). Vira Ativo sozinho na primeira compra."],
+              ["cliente", "Cliente", "Já compra: Ativo ou Inativo pelas compras (90 dias)."],
+              ...(editando
+                ? [["suspenso", "Suspenso", "CNPJ cancelado / não trabalha mais com isso. Fica arquivado, só para consulta."]]
+                : []),
+            ] as [Formulario["situacao"], string, string][]
+          ).map(([valor, nome, explica]) => (
+            <label
+              key={valor}
+              className={`opcao-situacao ${f.situacao === valor ? "ativa" : ""} ${
+                valor === "prospect" && jaComprou ? "desativada" : ""
+              }`}
+            >
+              <input
+                type="radio"
+                name="situacao"
+                checked={f.situacao === valor}
+                disabled={valor === "prospect" && jaComprou}
+                onChange={() => mudar("situacao", valor)}
+              />
+              <span>
+                <b>{nome}</b>
+                <small>{explica}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+        {jaComprou && <p className="dica">Este cliente já tem compra registrada, então não pode voltar a ser prospect.</p>}
+      </Grupo>
+
       <Grupo titulo="Empresa">
         <div className="form-grade">
           <Campo rotulo="Empresa (nome curto, igual ao do relatório) *">

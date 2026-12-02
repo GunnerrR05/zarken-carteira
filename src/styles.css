@@ -1422,3 +1422,41 @@ button.perigo-forte:hover:not(:disabled) {
   justify-content: center;
   padding: 0.6em 1.3em;
 }
+
+/* ---------- Escolha da situação (cadastro) ---------- */
+.escolha-situacao {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.opcao-situacao {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--superficie-forte);
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.opcao-situacao input {
+  margin-top: 3px;
+  width: auto;
+}
+.opcao-situacao span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.opcao-situacao small {
+  color: var(--texto-secundario);
+  font-size: 0.85em;
+}
+.opcao-situacao.ativa {
+  border-color: var(--principal);
+  box-shadow: 0 0 0 2px var(--principal-claro);
+}
+.opcao-situacao.desativada {
+  opacity: 0.5;
+  cursor: default;
+}

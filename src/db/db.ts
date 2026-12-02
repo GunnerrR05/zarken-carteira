@@ -39,7 +39,10 @@ export interface Cliente {
   /** Última compra conhecida deste cliente (relatório ou registro manual). */
   ultimaCompra: DataISO | null;
   /** Situação vinda da planilha inicial; vale só enquanto não houver data de compra. */
-  situacaoInicial: "ATIVO" | "INATIVO" | "";
+  /** Situação vinda da planilha/cadastro; vale enquanto não houver compra. "PROSPECT" = ainda não comprou. */
+  situacaoInicial: "ATIVO" | "INATIVO" | "PROSPECT" | "";
+  /** Suspenso: CNPJ cancelado / não trabalha mais com isso. Fica arquivado, só para consulta. */
+  suspenso?: boolean;
   /** Último registro de 90 dias (planilha inicial ou última compra). */
   registroData: DataISO | null;
   /** Ciclo de compra de suprimentos escolhido pela Anna (null = usar o sugerido). */

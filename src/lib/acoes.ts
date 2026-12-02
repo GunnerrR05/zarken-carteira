@@ -39,7 +39,8 @@ export function mudancasDaCompra(c: Cliente, data: DataISO): Partial<Cliente> {
     // Era inativo e comprou depois de entrar na carteira dela: conta como reativado.
     const inativoAntes = c.ultimaCompra
       ? diasEntre(c.ultimaCompra, data) > DIAS_PARA_INATIVO
-      : c.situacaoInicial !== "ATIVO" && data >= c.dataCadastro;
+      : // Primeira compra de um prospect não é reativação (ele só passa a ser ativo).
+        c.situacaoInicial === "INATIVO" && data >= c.dataCadastro;
     if (inativoAntes) {
       mudancas.reativacao = { ...reativacaoDe(c), status: "Reativado", reativadoEm: data };
     }
@@ -142,6 +143,14 @@ export async function registrarCompraManual(
     const mudancas = mudancasDaCompra(atual, dados.data);
     if (Object.keys(mudancas).length) await atualizarCliente(c.id!, mudancas);
   }
+}
+
+/** Suspender: marca como suspenso e arquiva (fica guardado só para consulta). */
+export async function suspenderCliente(id: number, suspender: boolean) {
+  await atualizarCliente(
+    id,
+    suspender ? { suspenso: true, arquivado: 1, arquivadoEm: hoje() } : { suspenso: false, arquivado: 0, arquivadoEm: null },
+  );
 }
 
 export async function arquivarCliente(id: number, arquivar: boolean) {

@@ -101,3 +101,8 @@ Registrar contatos, reativar inativos, oferecer suprimentos na hora certa e acom
 - **Data de Cadastro**: coluna na Carteira (ao lado do Próximo Contato, ordenável). Cadastro à mão = dia atual.
   Importar/Atualizar Planilha leem a coluna "Data de Cadastro" (aceita dd/mm/aaaa, com ou sem hora); sem ela,
   cliente novo fica com o dia da importação. O Exportar Excel leva essa coluna no fim (depois das 19 da inicial).
+- **Situações**: Ativo e Inativo (pelas compras, 90 dias), **Prospect** (lead que ainda não comprou; vira Ativo
+  sozinho na primeira compra, sem contar como "reativado") e **Suspenso** (CNPJ cancelado / não trabalha mais;
+  fica arquivado só para consulta). Cadastro novo começa como Prospect (dá para escolher Cliente). Carteira:
+  filtro com as 4 situações, botão Suspender / Tirar suspensão. Editar permite Suspenso. Na planilha, a coluna
+  Situação aceita PROSPECT e SUSPENSO (este suspende e arquiva).

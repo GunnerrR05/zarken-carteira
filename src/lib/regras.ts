@@ -9,7 +9,10 @@ export const VALIDADE_REGISTRO = 90;
 export const AVISO_REGISTRO = 15;
 export const DIAS_SEM_CONTATO = 30;
 
-export type Situacao = "ATIVO" | "INATIVO";
+/** PROSPECT = ainda não comprou (lead). SUSPENSO = CNPJ cancelado, marcado à mão. */
+export type Situacao = "ATIVO" | "INATIVO" | "PROSPECT" | "SUSPENSO";
+
+export const SITUACOES: Situacao[] = ["ATIVO", "INATIVO", "PROSPECT", "SUSPENSO"];
 
 /** Última compra de cada grupo: se qualquer empresa do grupo comprar, o grupo todo fica ativo. */
 export function ultimasComprasPorGrupo(clientes: Cliente[]): Map<string, DataISO> {
@@ -31,8 +34,11 @@ export function ultimaCompraEfetiva(c: Cliente, grupos: Map<string, DataISO>): D
 }
 
 export function calcularSituacao(c: Cliente, grupos: Map<string, DataISO>, dia = hoje()): Situacao {
+  if (c.suspenso) return "SUSPENSO";
   const compra = ultimaCompraEfetiva(c, grupos);
+  // Depois da primeira compra, a situação vem das compras (o prospect vira ativo sozinho).
   if (compra) return diasEntre(compra, dia) > DIAS_PARA_INATIVO ? "INATIVO" : "ATIVO";
+  if (c.situacaoInicial === "PROSPECT") return "PROSPECT";
   return c.situacaoInicial === "ATIVO" ? "ATIVO" : "INATIVO";
 }
 

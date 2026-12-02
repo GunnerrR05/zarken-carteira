@@ -30,7 +30,7 @@ export interface Modelo {
   campanhas?: Record<string, Campanha>;
 }
 
-export const PUBLICOS = ["Todos", "Ativos", "Inativos", "VIP", "Interesse em equipamento", "COMUNICAÇÃO VISUAL", "SUBLIMAÇÃO", "DTG", "DTF", "UV"];
+export const PUBLICOS = ["Todos", "Ativos", "Inativos", "Prospects", "VIP", "Interesse em equipamento", "COMUNICAÇÃO VISUAL", "SUBLIMAÇÃO", "DTG", "DTF", "UV"];
 export const TIPOS_CAMPANHA = ["Suprimentos", "Equipamento", "Outro"];
 
 export const CAMPOS = [
@@ -133,6 +133,8 @@ export function noPublico(publico: string, i: ClienteInfo): boolean {
       return i.situacao === "ATIVO";
     case "Inativos":
       return i.situacao === "INATIVO";
+    case "Prospects":
+      return i.situacao === "PROSPECT";
     case "VIP":
       return i.c.vip;
     case "Interesse em equipamento":

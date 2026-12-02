@@ -13,6 +13,7 @@ import {
   Star,
   TrendingDown,
   UserCheck,
+  UserPlus,
   UserX,
   Users,
   type LucideIcon,
@@ -77,6 +78,8 @@ export function PainelDoDia() {
   if (!carteira) return null;
 
   const ativos = carteira.filter((i) => i.situacao === "ATIVO").length;
+  const inativos = carteira.filter((i) => i.situacao === "INATIVO").length;
+  const prospects = carteira.filter((i) => i.situacao === "PROSPECT").length;
   const vip = carteira.filter((i) => i.c.vip);
   const atrasados = carteira.filter((i) => i.atrasado).length;
   const sem30 = carteira.filter((i) => i.semContato30);
@@ -99,7 +102,8 @@ export function PainelDoDia() {
         <div className="indicadores">
           <Numero rotulo="Clientes na carteira" valor={carteira.length} icone={Users} />
           <Numero rotulo="Ativos" valor={ativos} icone={UserCheck} cor="verde" />
-          <Numero rotulo="Inativos" valor={carteira.length - ativos} icone={UserX} cor="vermelho" />
+          <Numero rotulo="Inativos" valor={inativos} icone={UserX} cor="vermelho" />
+          <Numero rotulo="Prospects (ainda não compraram)" valor={prospects} icone={UserPlus} />
           <Numero rotulo="Clientes VIP" valor={vip.length} icone={Star} cor="ouro" />
         </div>
       </section>

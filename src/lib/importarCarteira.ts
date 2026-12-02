@@ -224,7 +224,9 @@ export async function importarCarteira(arquivo: File, opcoes: OpcoesImportacao =
     const seg = lerTexto(l, "segmento");
     if (seg) Object.assign(dados, segmento(seg));
     const situacao = normalizar(lerTexto(l, "situacao"));
-    if (situacao === "ATIVO" || situacao === "INATIVO") dados.situacaoInicial = situacao;
+    if (situacao === "ATIVO" || situacao === "INATIVO" || situacao === "PROSPECT") dados.situacaoInicial = situacao;
+    // Situação SUSPENSO na planilha suspende (e arquiva); outra situação tira a suspensão.
+    const suspender = ["ATIVO", "INATIVO", "PROSPECT", "SUSPENSO"].includes(situacao) ? situacao === "SUSPENSO" : null;
 
     const registro = data(ler(l, "registro"));
     const ultimaCompra = data(ler(l, "ultimaCompra"));
@@ -257,6 +259,11 @@ export async function importarCarteira(arquivo: File, opcoes: OpcoesImportacao =
         existente.arquivado = arquivar ? 1 : 0;
         existente.arquivadoEm = arquivar ? dia : null;
       }
+      if (suspender !== null && Boolean(existente.suspenso) !== suspender) {
+        existente.suspenso = suspender;
+        existente.arquivado = suspender ? 1 : 0;
+        existente.arquivadoEm = suspender ? dia : null;
+      }
       if (!gravar.has(existente)) resultado.atualizados++;
       gravar.add(existente);
     } else {
@@ -281,8 +288,9 @@ export async function importarCarteira(arquivo: File, opcoes: OpcoesImportacao =
         situacaoInicial: "",
         proximoContato: null,
         ...dados,
-        arquivado: arquivar ? 1 : 0,
-        arquivadoEm: arquivar ? dia : null,
+        suspenso: suspender === true,
+        arquivado: arquivar || suspender ? 1 : 0,
+        arquivadoEm: arquivar || suspender ? dia : null,
         // Sem Data de Cadastro na planilha, vale o dia da importação.
         dataCadastro: cadastro ?? dia,
         ultimaInteracao: null,
