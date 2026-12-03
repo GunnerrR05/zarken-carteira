@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import {
   AlarmClock,
   CalendarClock,
+  ClipboardCheck,
   Eye,
   MessageCircle,
   MessageSquareText,
@@ -27,6 +28,7 @@ import { diasEntre, formatarData, hoje, nomeDiaSemana, somarDias } from "../lib/
 import { DIAS_SEM_CONTATO } from "../lib/regras";
 import { arquivarCliente } from "../lib/acoes";
 import { useSuprimentos, type InfoSuprimento } from "../lib/suprimentos";
+import { textoFaltam, useCrms } from "../lib/crm";
 
 interface ItemDoDia {
   i: ClienteInfo;
@@ -56,6 +58,7 @@ function motivoDoDia(i: ClienteInfo, dia: string, oferta?: InfoSuprimento): Item
 export function PainelDoDia() {
   const carteira = useCarteira();
   const suprimentos = useSuprimentos();
+  const crms = useCrms();
   const agendaHoje = useLiveQuery(() => listarCompromissos(hoje(), hoje()));
   const navegar = useNavigate();
   const dia = hoje();
@@ -87,6 +90,9 @@ export function PainelDoDia() {
     (i) => i.viraInativoEm && i.viraInativoEm <= dia && i.viraInativoEm >= somarDias(dia, -6),
   ).length;
   const registros = carteira.filter((i) => i.registro === "vencendo" || i.registro === "vencido").length;
+
+  const crmVencendo = (crms ?? []).filter((x) => x.estado === "vencendo");
+  const crmVencidos = (crms ?? []).filter((x) => x.estado === "vencido").length;
 
   const vencidosSemResposta = carteira.filter(
     (i) => i.registro === "vencido" && i.c.registroDecidido !== i.venceRegistro,
@@ -130,8 +136,28 @@ export function PainelDoDia() {
             icone={CalendarClock}
             cor={registros ? "vermelho" : undefined}
           />
+          <Numero
+            rotulo="CRMs para registrar de novo"
+            valor={crmVencendo.length}
+            detalhe={crmVencidos ? `${crmVencidos} já ${crmVencidos === 1 ? "venceu" : "venceram"}` : undefined}
+            icone={ClipboardCheck}
+            cor={crmVencendo.length ? "vermelho" : undefined}
+          />
         </div>
       </section>
+
+      {crmVencendo.length > 0 && (
+        <section className="agenda-hoje">
+          <h2 className="titulo-secao">Registrar CRM de novo</h2>
+          <div className="itens-agenda-hoje">
+            {crmVencendo.map((x) => (
+              <button key={x.id} className="item-agenda-hoje item-crm" onClick={() => navegar("/crm")}>
+                <b>{x.nome}</b> {textoFaltam(x)} ({formatarData(x.vence)})
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {agendaHoje && agendaHoje.filter((c) => c.status === "Agendado").length > 0 && (
         <section className="agenda-hoje">
@@ -228,7 +254,7 @@ export function PainelDoDia() {
   );
 }
 
-function Numero({
+export function Numero({
   rotulo,
   valor,
   icone: Icone,

@@ -7,6 +7,8 @@ import { AvisosProvider } from "./componentes/Avisos";
 import { Acesso } from "./telas/Acesso";
 import { Lateral } from "./componentes/Lateral";
 import { Lembretes } from "./componentes/Lembretes";
+import { AvisoCrm } from "./componentes/AvisoCrm";
+import { RegistroCrmTela } from "./telas/RegistroCrm";
 import { ImportarPlanilha } from "./telas/ImportarPlanilha";
 import { AtualizarPlanilha } from "./telas/AtualizarPlanilha";
 import { ListarCarteira } from "./telas/ListarCarteira";
@@ -126,6 +128,7 @@ export function App() {
                   <Route path="/editar/:id" element={<CadastrarCliente />} />
                   <Route path="/buscar" element={<BuscarCliente />} />
                   <Route path="/carteira" element={<ListarCarteira />} />
+                  <Route path="/crm" element={<RegistroCrmTela />} />
                   <Route path="/importar" element={<ImportarPlanilha />} />
                   <Route path="/atualizar" element={<AtualizarPlanilha />} />
                   <Route path="/metas" element={<MetasVendas />} />
@@ -143,6 +146,7 @@ export function App() {
               </main>
             </div>
             <Lembretes />
+            <AvisoCrm />
           </HashRouter>
         </SessaoContexto.Provider>
       )}

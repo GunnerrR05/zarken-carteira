@@ -1275,6 +1275,10 @@ button.link {
   border-color: transparent;
   color: var(--azul);
 }
+.item-agenda-hoje.item-crm {
+  background: var(--laranja-fundo);
+  color: var(--laranja);
+}
 
 /* ---------- Backup, Personalizar, Configurações ---------- */
 .titulo-secao svg {

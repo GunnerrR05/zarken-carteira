@@ -3,6 +3,7 @@ import { NavLink } from "react-router-dom";
 import {
   BarChart3,
   CalendarDays,
+  ClipboardCheck,
   CloudUpload,
   Droplets,
   FilePlus2,
@@ -39,6 +40,7 @@ const SECOES: { titulo: string; itens: Item[] }[] = [
     itens: [
       { nome: "Painel do Dia", rota: "/", icone: Sun },
       { nome: "Carteira", rota: "/carteira", icone: Users },
+      { nome: "Registro CRM", rota: "/crm", icone: ClipboardCheck },
       { nome: "Buscar Cliente", rota: "/buscar", icone: Search },
       { nome: "Cadastrar Cliente", rota: "/cadastrar", icone: UserPlus },
       { nome: "Follow-ups", rota: "/followups", icone: PhoneCall },

@@ -216,6 +216,21 @@ interface CompromissoGuardado {
   data: DataISO;
   x: Cifra;
 }
+/**
+ * CRM registrado no sistema da empresa: com ele o cliente inativo fica com a Anna por 90 dias.
+ * A empresa pode ser um cliente da carteira (clienteId) ou só um nome digitado.
+ */
+export interface RegistroCrm {
+  id?: number;
+  empresa: string;
+  clienteId: number | null;
+  /** Dia em que ela registrou o CRM (a contagem dos 90 dias começa aqui). */
+  data: DataISO;
+}
+interface RegistroCrmGuardado {
+  id?: number;
+  x: Cifra;
+}
 
 class BancoCarteira extends Dexie {
   clientes!: EntityTable<ClienteGuardado, "id">;
@@ -228,6 +243,7 @@ class BancoCarteira extends Dexie {
   envios!: EntityTable<EnvioGuardado, "id">;
   compromissos!: EntityTable<CompromissoGuardado, "id">;
   configuracoes!: EntityTable<Configuracao, "chave">;
+  crms!: EntityTable<RegistroCrmGuardado, "id">;
 
   constructor() {
     super("zarken-carteira-cofre");
@@ -247,6 +263,9 @@ class BancoCarteira extends Dexie {
     this.version(3).stores({
       envios: "++id, clienteId, modeloId",
       compromissos: "++id, data",
+    });
+    this.version(4).stores({
+      crms: "++id",
     });
   }
 }
@@ -572,6 +591,27 @@ export async function excluirCompromisso(id: number) {
   await db.compromissos.delete(id);
 }
 
+/* ---------- Registro CRM ---------- */
+
+export async function listarCrms(): Promise<RegistroCrm[]> {
+  const guardados = await db.crms.toArray();
+  return Promise.all(guardados.map(async (g) => ({ ...(await decifrar<RegistroCrm>(g.x)), id: g.id })));
+}
+
+export async function salvarCrm(r: RegistroCrm): Promise<number> {
+  const { id, ...resto } = r;
+  const x = await cifrar(resto);
+  if (id) {
+    await db.crms.put({ id, x });
+    return id;
+  }
+  return (await db.crms.add({ x })) as number;
+}
+
+export async function excluirCrm(id: number) {
+  await db.crms.delete(id);
+}
+
 /* ---------- Excluir cliente ---------- */
 
 /**
@@ -587,7 +627,14 @@ export async function excluirCliente(id: number) {
   const regravados = await Promise.all(
     desligar.map(async ({ id: cid, ...resto }) => ({ id: cid, data: resto.data, x: await cifrar({ ...resto, clienteId: null }) })),
   );
-  await db.transaction("rw", [db.clientes, db.contatos, db.envios, db.vendas, db.vinculos, db.compromissos], async () => {
+  // Registros CRM continuam (com o nome digitado), só sem o cliente ligado.
+  const crmsRegravados = await Promise.all(
+    (await listarCrms())
+      .filter((r) => r.clienteId === id)
+      .map(async ({ id: rid, ...resto }) => ({ id: rid, x: await cifrar({ ...resto, clienteId: null }) })),
+  );
+  await db.transaction("rw", [db.clientes, db.contatos, db.envios, db.vendas, db.vinculos, db.compromissos, db.crms], async () => {
+    if (crmsRegravados.length) await db.crms.bulkPut(crmsRegravados);
     await db.clientes.delete(id);
     await db.contatos.where("clienteId").equals(id).delete();
     await db.envios.where("clienteId").equals(id).delete();

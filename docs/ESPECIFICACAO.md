@@ -36,6 +36,11 @@ Registrar contatos, reativar inativos, oferecer suprimentos na hora certa e acom
 - **Inativo**: mais de 90 dias corridos sem compra (automático).
 - **Registro de 90 dias**: só compra renova; aviso 15 dias antes; ao vencer, alerta perguntando se arquiva
   (nunca sai da carteira sozinho).
+- **Registro CRM** (tela própria, abaixo de Carteira): CRM registrado à mão no sistema da empresa para
+  trabalhar um cliente inativo. Empresa (inativo da carteira ou nome digitado) + data; vence em data + 90 dias
+  (no dia 91 o cliente fica livre). Do dia 80 ao 90: aviso todo dia no Painel do Dia, notificação do Windows e
+  janela ao abrir o app (uma vez por dia). Depois do dia 90 só marca "CRM vencido". "Registrei de novo"
+  troca a data e recomeça a contagem. Independe do registro de 90 dias renovado por compra.
 - **Suprimentos**: próxima oferta = última compra + ciclo − 3 dias; ciclo sugerido = média entre compras;
   ela pode trocar por 7, 14, 30, 45, 60 ou 90 dias.
 - **WhatsApp**: só abre a conversa do contato.

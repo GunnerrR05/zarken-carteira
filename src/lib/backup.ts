@@ -17,11 +17,12 @@ const TABELAS = [
   "pendencias",
   "envios",
   "compromissos",
+  "crms",
   "configuracoes",
 ] as const;
 
 /** Configurações que são deste computador e não vão no backup. */
-const SO_DESTE_PC = new Set(["pastaNuvem", "ultimoBackupNuvem", "tentativasErradas"]);
+const SO_DESTE_PC = new Set(["pastaNuvem", "ultimoBackupNuvem", "tentativasErradas", "avisoCrmDia"]);
 
 const EXTENSAO = ".zkc";
 const MANTER_NA_NUVEM = 90;
