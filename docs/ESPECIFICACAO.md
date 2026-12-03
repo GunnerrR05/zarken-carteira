@@ -125,3 +125,7 @@ Registrar contatos, reativar inativos, oferecer suprimentos na hora certa e acom
   relatório, toda compra à mão com data dentro do período do relatório sai da meta sozinha (o relatório já traz a
   venda), e o resumo da importação lista quais foram trocadas. Compras à mão fora do período continuam contando.
   (Substitui a antiga aba "Compras à mão no relatório".)
+- **Produtos vendidos** usa só as linhas dos relatórios (compra à mão não tem produto/segmento). "Sem Segmento"
+  ali = linhas do relatório com LINHA vazia ou "#N/A".
+- **Compras à mão** (Metas e Vendas): lista todas as compras registradas à mão que contam na meta, com Apagar
+  (uma ou todas), para valor digitado errado. Ao apagar, a última compra do cliente é recalculada.

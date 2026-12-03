@@ -682,3 +682,27 @@ export async function refazerPendencias(nomes: Set<string>) {
     if (gravar.length) await db.pendencias.bulkPut(gravar);
   });
 }
+
+/* ---------- Apagar compras registradas à mão ---------- */
+
+/**
+ * Apaga compras registradas à mão (ex.: valor digitado errado). Elas saem da meta, e a
+ * última compra dos clientes é recalculada com as vendas que sobraram.
+ */
+export async function apagarComprasManuais(ids: number[]): Promise<number> {
+  const guardadas = (await db.vendas.bulkGet(ids)).filter((g): g is VendaGuardada & { id: number } => !!g && g.manual === 1);
+  const abertas = await abrirVendas(guardadas);
+  await db.vendas.bulkDelete(guardadas.map((g) => g.id));
+  const clientes = new Set(abertas.map((v) => v.clienteId).filter((id): id is number => id !== null));
+  for (const clienteId of clientes) {
+    const c = await obterCliente(clienteId);
+    if (!c) continue;
+    const restantes = await listarVendasCliente(clienteId); // mais recente primeiro
+    const nova = restantes[0]?.data ?? null;
+    // Só mexe se a última compra registrada era de uma compra que foi apagada.
+    if (c.ultimaCompra && abertas.some((v) => v.clienteId === clienteId && v.data === c.ultimaCompra) && nova !== c.ultimaCompra) {
+      await atualizarCliente(clienteId, { ultimaCompra: nova });
+    }
+  }
+  return guardadas.length;
+}

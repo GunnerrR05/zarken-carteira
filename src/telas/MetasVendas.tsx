@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { AlertTriangle, CalendarRange, FileDown, History, ListOrdered, FileText, Target, Trash2, TrendingUp, Upload, Wallet } from "lucide-react";
+import { AlertTriangle, CalendarRange, FileDown, History, ListOrdered, FileText, Hand, Target, Trash2, TrendingUp, Upload, Wallet } from "lucide-react";
 import {
   listarClientes,
   listarImportacoes,
@@ -12,6 +12,8 @@ import {
   type Venda,
   excluirImportacao,
   type Importacao,
+  apagarComprasManuais,
+  listarVendasManuais,
 } from "../db/db";
 import { Janela, Modal } from "../componentes/Janela";
 import { useAvisos } from "../componentes/Avisos";
@@ -67,7 +69,7 @@ export function MetasVendas() {
 
   const [progresso, setProgresso] = useState<{ etapa: string; feito: number; total: number } | null>(null);
   const [resultado, setResultado] = useState<ResultadoRelatorio | null>(null);
-  const [modal, setModal] = useState<"decisoes" | "vendas" | "historico" | null>(null);
+  const [modal, setModal] = useState<"decisoes" | "vendas" | "historico" | "manuais" | null>(null);
 
   const vendido = (vendas ?? []).reduce((s, v) => s + v.total, 0);
   const provisorio = (vendas ?? []).filter((v) => v.manual).reduce((s, v) => s + v.total, 0);
@@ -300,6 +302,9 @@ export function MetasVendas() {
           </label>
           <button onClick={() => setModal("vendas")}>
             <ListOrdered size={16} aria-hidden /> Ver Vendas do Mês
+          </button>
+          <button onClick={() => setModal("manuais")}>
+            <Hand size={16} aria-hidden /> Compras à mão
           </button>
           <button onClick={() => setModal("historico")}>
             <History size={16} aria-hidden /> Histórico de Metas
@@ -549,6 +554,7 @@ export function MetasVendas() {
       {modal === "decisoes" && <ModalDecisoes aoFechar={() => setModal(null)} />}
       {modal === "vendas" && <ModalVendas ciclo={ciclo} vendas={vendas ?? []} aoFechar={() => setModal(null)} />}
       {modal === "historico" && <ModalHistorico aoFechar={() => setModal(null)} />}
+      {modal === "manuais" && <ModalComprasManuais aoFechar={() => setModal(null)} />}
     </Janela>
   );
 }
@@ -642,6 +648,109 @@ function ModalVendas({ ciclo, vendas, aoFechar }: { ciclo: CicloMeta; vendas: Ve
         </table>
       </div>
       {vendas.length > 1000 && <p className="dica">Mostrando as 1.000 mais recentes. Use Exportar Excel para ver todas.</p>}
+    </Modal>
+  );
+}
+
+/** Compras registradas à mão: ver e apagar (ex.: valor digitado errado). */
+function ModalComprasManuais({ aoFechar }: { aoFechar: () => void }) {
+  const { avisar, confirmar } = useAvisos();
+  const dados = useLiveQuery(async () => {
+    const [manuais, clientes] = await Promise.all([listarVendasManuais(), listarClientes()]);
+    return { manuais: manuais.sort((a, b) => b.data.localeCompare(a.data)), nomes: new Map(clientes.map((c) => [c.id!, c.empresa])) };
+  });
+  const lista = dados?.manuais ?? [];
+  const total = lista.reduce((s, v) => s + v.total, 0);
+  const nome = (v: Venda) => (v.clienteId && dados?.nomes.get(v.clienteId)) || v.nomeRelatorio;
+
+  async function apagar(itens: Venda[]) {
+    const varias = itens.length > 1;
+    const ok = await confirmar(
+      varias ? "Apagar todas as compras à mão" : "Apagar compra à mão",
+      <>
+        {varias ? (
+          <p style={{ marginTop: 0 }}>
+            Apagar as <b>{itens.length}</b> compras registradas à mão ({formatarMoeda(itens.reduce((s, v) => s + v.total, 0))})?
+          </p>
+        ) : (
+          <p style={{ marginTop: 0 }}>
+            Apagar a compra de <b>{nome(itens[0])}</b> em {formatarData(itens[0].data)} ({formatarMoeda(itens[0].total)})?
+          </p>
+        )}
+        <p className="dica">
+          Sai da meta e do histórico do cliente. As vendas dos relatórios não são mexidas. Isso não pode ser desfeito.
+        </p>
+      </>,
+      varias ? "Apagar todas" : "Apagar",
+      "Cancelar",
+      true,
+    );
+    if (!ok) return;
+    const n = await apagarComprasManuais(itens.map((v) => v.id!));
+    avisar(n === 1 ? "Compra à mão apagada." : `${n} compras à mão apagadas.`);
+  }
+
+  return (
+    <Modal
+      titulo="Compras registradas à mão"
+      subtitulo="Contam na meta até o relatório do período chegar. Apague aqui as que foram digitadas errado."
+      aoFechar={aoFechar}
+      largura={820}
+      rodape={
+        <>
+          <span className="dica">
+            {lista.length} {lista.length === 1 ? "compra" : "compras"} · {formatarMoeda(total)}
+          </span>
+          <div className="acoes">
+            {lista.length > 1 && (
+              <button className="perigo" onClick={() => apagar(lista)}>
+                <Trash2 size={15} aria-hidden /> Apagar todas
+              </button>
+            )}
+            <button onClick={aoFechar}>Fechar</button>
+          </div>
+        </>
+      }
+    >
+      <div className="tabela-caixa tabela-modal">
+        <table className="tabela">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Cliente</th>
+              <th>Categoria</th>
+              <th>O que comprou</th>
+              <th>Valor</th>
+              <th aria-label="Ações" />
+            </tr>
+          </thead>
+          <tbody>
+            {lista.map((v) => (
+              <tr key={v.id}>
+                <td>{formatarData(v.data)}</td>
+                <td>
+                  <b>{nome(v)}</b>
+                </td>
+                <td>{v.tipo}</td>
+                <td className="celula-longa">{v.descricao}</td>
+                <td className="num">{formatarMoeda(v.total)}</td>
+                <td>
+                  <button className="perigo botao-icone" onClick={() => apagar([v])}>
+                    <Trash2 size={14} aria-hidden /> Apagar
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {dados && lista.length === 0 && (
+              <tr>
+                <td colSpan={6} className="vazio">
+                  Nenhuma compra registrada à mão contando na meta.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </Modal>
   );
 }

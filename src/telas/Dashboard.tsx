@@ -67,10 +67,12 @@ export function Dashboard() {
       .filter((v) => !busca || normalizar(nomeDe(v)).includes(busca));
   }, [dados, uf, cliente]);
 
-  // Para "Produtos vendidos": todos os tipos do relatório (não só as 4 categorias), com os mesmos filtros.
+  // Para "Produtos vendidos": só as linhas do relatório (compra à mão não tem produto nem segmento),
+  // todos os tipos (não só as 4 categorias), com os mesmos filtros.
   const vendasTodas = useMemo(() => {
     const busca = normalizar(cliente);
     return (dados?.vendas ?? [])
+      .filter((v) => !v.manual)
       .filter((v) => !uf || v.uf === uf)
       .filter((v) => !busca || normalizar(nomeDe(v)).includes(busca));
   }, [dados, uf, cliente]);

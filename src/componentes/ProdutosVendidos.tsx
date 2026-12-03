@@ -183,7 +183,10 @@ export function ProdutosVendidos({ vendas, aoMudar }: { vendas: Venda[]; aoMudar
           </button>
         )}
       </div>
-      <p className="dica">{NIVEIS.find((n) => n.id === nivel)!.explica}. Clique no título da coluna para ordenar.</p>
+      <p className="dica">
+        {NIVEIS.find((n) => n.id === nivel)!.explica}. Só as linhas dos relatórios importados (compras registradas à mão
+        não entram aqui). Clique no título da coluna para ordenar.
+      </p>
 
       <div className="tabela-caixa tabela-produtos">
         <table className="tabela">
