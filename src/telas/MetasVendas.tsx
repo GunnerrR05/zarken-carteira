@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { AlertTriangle, CalendarRange, FileDown, History, ListOrdered, FileText, Hand, Target, Trash2, TrendingUp, Upload, Wallet } from "lucide-react";
+import { AlertTriangle, CalendarRange, FileDown, History, ListOrdered, FileText, Hand, Pencil, Target, Trash2, TrendingUp, Upload, Wallet } from "lucide-react";
 import {
   listarClientes,
   listarImportacoes,
@@ -13,9 +13,11 @@ import {
   excluirImportacao,
   type Importacao,
   apagarComprasManuais,
+  editarCompraManual,
   listarVendasManuais,
 } from "../db/db";
-import { Janela, Modal } from "../componentes/Janela";
+import { Campo, Janela, Modal } from "../componentes/Janela";
+import { CATEGORIAS_COMPRA } from "../lib/acoes";
 import { useAvisos } from "../componentes/Avisos";
 import { ModalDecisoes, useDecisoesPendentes } from "../componentes/Decisoes";
 import { importarRelatorio, type ResultadoRelatorio } from "../lib/importarRelatorio";
@@ -662,6 +664,7 @@ function ModalComprasManuais({ aoFechar }: { aoFechar: () => void }) {
   const lista = dados?.manuais ?? [];
   const total = lista.reduce((s, v) => s + v.total, 0);
   const nome = (v: Venda) => (v.clienteId && dados?.nomes.get(v.clienteId)) || v.nomeRelatorio;
+  const [editando, setEditando] = useState<Venda | null>(null);
 
   async function apagar(itens: Venda[]) {
     const varias = itens.length > 1;
@@ -735,9 +738,14 @@ function ModalComprasManuais({ aoFechar }: { aoFechar: () => void }) {
                 <td className="celula-longa">{v.descricao}</td>
                 <td className="num">{formatarMoeda(v.total)}</td>
                 <td>
-                  <button className="perigo botao-icone" onClick={() => apagar([v])}>
-                    <Trash2 size={14} aria-hidden /> Apagar
-                  </button>
+                  <div className="acoes">
+                    <button className="botao-icone" onClick={() => setEditando(v)}>
+                      <Pencil size={14} aria-hidden /> Editar
+                    </button>
+                    <button className="perigo botao-icone" onClick={() => apagar([v])}>
+                      <Trash2 size={14} aria-hidden /> Apagar
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -750,6 +758,65 @@ function ModalComprasManuais({ aoFechar }: { aoFechar: () => void }) {
             )}
           </tbody>
         </table>
+      </div>
+      {editando && <ModalEditarCompra venda={editando} cliente={nome(editando)} aoFechar={() => setEditando(null)} />}
+    </Modal>
+  );
+}
+
+/** Corrigir uma compra registrada à mão (valor, data, categoria, o que comprou). */
+function ModalEditarCompra({ venda, cliente, aoFechar }: { venda: Venda; cliente: string; aoFechar: () => void }) {
+  const { avisar } = useAvisos();
+  const [data, setData] = useState(venda.data);
+  const [valor, setValor] = useState(venda.total.toLocaleString("pt-BR", { minimumFractionDigits: 2 }));
+  const [tipo, setTipo] = useState(venda.tipo);
+  const [descricao, setDescricao] = useState(venda.descricao === "Compra registrada à mão" ? "" : venda.descricao);
+
+  async function salvar() {
+    const total = lerValor(valor);
+    if (!data) return avisar("Informe a data da compra.", "erro");
+    if (data > hoje()) return avisar("A data da compra não pode ser no futuro.", "erro");
+    if (total === null || total <= 0) return avisar("Informe o valor da compra.", "erro");
+    await editarCompraManual(venda.id!, { data, total, tipo, descricao: descricao.trim() || "Compra registrada à mão" });
+    avisar("Compra corrigida.");
+    aoFechar();
+  }
+
+  return (
+    <Modal
+      titulo={`Editar compra · ${cliente}`}
+      subtitulo={`Registrada à mão · antes: ${formatarData(venda.data)} · ${formatarMoeda(venda.total)}`}
+      aoFechar={aoFechar}
+      largura={520}
+      rodape={
+        <>
+          <span />
+          <div className="acoes">
+            <button className="primario" onClick={salvar}>
+              Salvar alterações
+            </button>
+            <button onClick={aoFechar}>Cancelar</button>
+          </div>
+        </>
+      }
+    >
+      <div className="form-grade">
+        <Campo rotulo="Data da compra">
+          <input type="date" value={data} max={hoje()} onChange={(e) => setData(e.target.value)} />
+        </Campo>
+        <Campo rotulo="Valor (R$)">
+          <input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" autoFocus />
+        </Campo>
+        <Campo rotulo="Categoria">
+          <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
+            {[...new Set([...CATEGORIAS_COMPRA, venda.tipo])].map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </Campo>
+        <Campo rotulo="O que comprou (opcional)">
+          <input value={descricao} onChange={(e) => setDescricao(e.target.value)} />
+        </Campo>
       </div>
     </Modal>
   );

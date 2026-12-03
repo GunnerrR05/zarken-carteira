@@ -706,3 +706,30 @@ export async function apagarComprasManuais(ids: number[]): Promise<number> {
   }
   return guardadas.length;
 }
+
+/**
+ * Corrige uma compra registrada à mão (valor, data, categoria, descrição).
+ * Se a data mudar, a última compra do cliente é ajustada.
+ */
+export async function editarCompraManual(
+  id: number,
+  mudancas: Pick<Venda, "data" | "total" | "tipo" | "descricao">,
+): Promise<void> {
+  const g = await db.vendas.get(id);
+  if (!g || g.manual !== 1) throw new Error("Compra não encontrada.");
+  const antes = await decifrar<Venda>(g.x);
+  const depois: Venda = { ...antes, ...mudancas, clienteId: g.clienteId };
+  await db.vendas.put({ ...g, data: depois.data, x: await cifrar(depois) });
+
+  if (g.clienteId !== null && antes.data !== depois.data) {
+    const c = await obterCliente(g.clienteId);
+    if (c) {
+      const restantes = await listarVendasCliente(g.clienteId); // mais recente primeiro
+      const maisRecente = restantes[0]?.data ?? null;
+      // A última compra acompanha a venda mais recente, se ela vinha desta compra ou ficou para trás.
+      if (maisRecente && (!c.ultimaCompra || c.ultimaCompra === antes.data || maisRecente > c.ultimaCompra)) {
+        if (maisRecente !== c.ultimaCompra) await atualizarCliente(g.clienteId, { ultimaCompra: maisRecente });
+      }
+    }
+  }
+}
